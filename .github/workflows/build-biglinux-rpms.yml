@@ -78,8 +78,17 @@ jobs:
               # mock refuses to run as root; run it as the mock builder user.
               useradd builder
               usermod -aG mock builder
+              chown -R builder /work /results
+              # rpmbuild (not mock) handles spec->SRPM: it resolves
+              # %_sourcedir and honors the spec's Source/patch lists. Remote
+              # Source: URLs are fetched by spectool (rpm-devtools) since
+              # rpm itself disables source fetching by default.
+              dnf install -y rpm-devtools >/dev/null
+              mkdir -p biglinux-rpms/sources
+              spectool -g -C biglinux-rpms/sources "$SPEC"
+              su builder -c "rpmbuild -bs --define \"_sourcedir $(pwd)/biglinux-rpms/sources --define '_srcrpmdir /results/srpm' $SPEC\""
               su builder -c "mock -r $MOCK_CHROOT --localrepo=enable \
-                --resultdir=/results --rebuild $SPEC"
+                --resultdir=/results --chain /results/srpm/*.src.rpm"
             '
 
       - name: Upload RPM artifacts

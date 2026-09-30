@@ -3,4 +3,4 @@ cosign.private
 /Containerfile
 *.iso
 *.iso-CHECKSUM
-output/
+output/biglinux-rpms/sources/
