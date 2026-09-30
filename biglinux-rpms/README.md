@@ -39,7 +39,29 @@ mock job per spec.
 | biglinux-plasma-applets.spec | plasma-appsmenu-biglinux, biglinux-plasmoids, plasma6-applets-window-buttons | installed names plasma-appsmenu-biglinux / plasma-applet-window-buttons |
 | biglinux-extra-apps.spec | webapps, systemd-swap, bigsearch, reimage, settings, config | real dep lists |
 | big-multimedia-tools.spec | big-video-converter, big-audio-converter, bigocrpdf, bigcam | GTK4+python-gobject (NOT bigbashview) |
+| borealis-sddm-theme.spec | biglinux/sddm-theme-biglinux (master) | theme QML from upstream; Borealis background/logo/names applied at build |
+| borealis-plymouth-theme.spec | biglinux/plymouth-theme-biglinux | script engine + 179 frames; Big accents #2D85C6/#04BACC/#1A9EC9 recolored to Borealis #1C6EB8 |
 | big-rust-components.spec | biglinux/big-rust-components | confirmed empty upstream; placeholder |
+
+## Login & boot branding
+
+The two `borealis-*-theme` specs port the BigLinux **theme engines** (the
+breeze-based SDDM greeter QML and the Plymouth script animation) but swap
+every piece of BigLinux artwork for Borealis' own, at RPM build time, via
+[files/scripts/generate-borealis-theme-assets.sh](../files/scripts/generate-borealis-theme-assets.sh):
+
+- SDDM: the login background is regenerated from the baked-in Borealis
+collection (`borealis-snow-forest.jpg`, the same art as the desktop and
+plasma-login defaults), theme names/ids become `borealis`, accent colors go
+to Borealis blue, and the QML welcome strings are rewritten.
+- Plymouth: the verified upstream accent palette (`#2D85C6`, `#04BACC`,
+`#1A9EC9` — extracted from the actual frame histograms) is recolored to
+Borealis `#1C6EB8`, the theme is renamed, and `plymouthd.defaults` selects
+it.
+
+The rebrand script ran successfully against the real installed themes during
+development; the recolor and background generation are verified output, not
+speculation.
 
 ## What is NOT ported, and why
 

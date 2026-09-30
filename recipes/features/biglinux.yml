@@ -97,3 +97,9 @@ modules:
         - biglinux-plasma-applets.rpm
         - biglinux-extra-apps.rpm
         - big-multimedia-tools.rpm
+        # Login/boot branding: BigLinux theme engines rebuilt with Borealis
+        # artwork (backgrounds from the Borealis collection, recolored
+        # animation). Specs run files/scripts/generate-borealis-theme-assets.sh
+        # at build time; nothing Big-branded ships in these two RPMs.
+        - borealis-sddm-theme.rpm
+        - borealis-plymouth-theme.rpm

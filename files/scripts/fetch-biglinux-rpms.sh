@@ -32,6 +32,8 @@ PACKAGES=(
     biglinux-plasma-applets
     biglinux-extra-apps
     big-multimedia-tools
+    borealis-sddm-theme
+    borealis-plymouth-theme
 )
 
 mkdir -p "$DEST"
