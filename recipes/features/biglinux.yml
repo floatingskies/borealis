@@ -1,0 +1,99 @@
+# yaml-language-server: $schema=https://schema.blue-build.org/module-stage-list-v1.json
+
+# The BigLinux-on-Borealis port: installs the RPM ports built by the
+# "BigLinux RPM Builds" workflow (biglinux-rpms/specs/, published to the
+# rpm-packages branch) plus the Fedora-side dependencies the Big tools need.
+#
+# The dnf module resolves bare *.rpm entries under install: as files relative
+# to files/dnf/ (BlueBuild convention). The setup script before it fetches
+# the latest good RPMs from this repo's rpm-packages branch into that
+# directory, so the build stays fully reproducible from the branch and no
+# external host is involved.
+#
+# WALLPAPER POLICY: no BigLinux wallpaper package is ever installed here.
+# Borealis ships its own collection (see wallpapers.yml). The install script
+# below additionally deletes anything Big-wallpaper-shaped that may have
+# slipped in as a dependency, then re-registers the Borealis collections.
+
+modules:
+  # Fedora-side libraries and tools the Big software expects but that come
+  # from Fedora, not from our ports (mapped from the verified upstream
+  # dependency lists; Arch names -> Fedora names):
+  #   webkit2gtk-4.1 -> webkit2gtk4.1, ttf-lato -> google-lato-fonts,
+  #   python-gobject -> python3-gobject, python-yaml -> python3-yaml,
+  #   python-six -> python3-six, python-setproctitle -> python3-setproctitle,
+  #   libadwaita/gtk4/gtk3 as-is, xorg-xwininfo/wmctrl as-is,
+  #   inxi/zenity/kdialog(jshelp via kde-cli-tools) from Fedora or companions.
+  - type: dnf
+    install:
+      packages:
+        - python3-six
+        - python3-setproctitle
+        - python3-cheroot
+        - python3-multipart
+        - python3-gobject
+        - python3-cairo
+        - python3-yaml
+        - qt6-qtwebengine
+        - python3-pyside6
+        - webkit2gtk4.1
+        - google-lato-fonts
+        - gtk4
+        - gtk3
+        - libadwaita
+        - kvantum
+        - klassy
+        - xsettingsd
+        - adw-gtk-theme
+        - bibata-cursor-theme
+        - wireplumber
+        - pipewire-plugin-filter-chain
+        - swh-plugins
+        - onnxruntime
+        - inxi
+        - zenity
+        - wmctrl
+        - xorg-xwininfo
+        - xorg-xrandr
+        - parallel
+        - bc
+        - lsof
+        - fortune-mod
+        - ImageMagick
+        - p7zip
+        - ffmpeg
+        - vte291
+        - libva-utils
+
+  - type: script
+    scripts:
+      # Fetches the newest good RPMs from the rpm-packages branch into
+      # files/dnf/ (staging area for the dnf module below).
+      - fetch-biglinux-rpms.sh
+      # Post-install hygiene: strips Big wallpapers if anything carried them
+      # in, re-registers Borealis collections, wires the Big session pieces.
+      - install-biglinux.sh
+
+  # The RPM ports themselves, staged by fetch-biglinux-rpms.sh into
+  # files/dnf/ and installed as local packages (versioned by CI, newest
+  # good build wins). Order matters: bigbashview and the glue packages
+  # (bigsudo, geticons, bbv-*) are dependencies of everything else.
+  - type: dnf
+    install:
+      packages:
+        - bigsudo.rpm
+        - geticons.rpm
+        - bbv-webpy.rpm
+        - bbv-framework.rpm
+        - bigbashview.rpm
+        - bigcontrolcenter.rpm
+        - bigfetch.rpm
+        - big-store.rpm
+        - noise-reduction-pipewire.rpm
+        - noise-ladspa-filters.rpm
+        - biglinux-themes.rpm
+        - bigicons-papient.rpm
+        - biglinux-icons-material.rpm
+        - biglinux-plasma-applets.rpm
+        - biglinux-extra-apps.rpm
+        - big-multimedia-tools.rpm

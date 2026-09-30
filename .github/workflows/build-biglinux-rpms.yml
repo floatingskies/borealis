@@ -1,0 +1,141 @@
+name: BigLinux RPM Builds
+
+# Builds every BigLinux RPM port (biglinux-rpms/specs/*.spec) inside a Fedora
+# mock container and publishes the results:
+#   - per-spec artifacts on every run
+#   - a rolling `rpm-packages` branch holding the newest good RPMs, which
+#     recipes/features/biglinux.yml consumes via raw.githubusercontent URLs
+#     (and which can also be added to dnf as a repo, it carries repodata).
+#
+# The specs are templates being ported from Arch PKGBUILDs; a failing spec
+# fails only its own mock job (fail-fast: false) so one broken port never
+# blocks the rest of the pipeline.
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Build only specs whose name contains this string (empty = all)"
+        required: false
+        default: ""
+  push:
+    paths:
+      - "biglinux-rpms/**"
+      - ".github/workflows/build-biglinux-rpms.yml"
+  schedule:
+    - cron: "30 4 * * *" # daily, before the image builds pull from the branch
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write # needed to push the rpm-packages branch
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      specs: ${{ steps.set.outputs.specs }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: set
+        run: |
+          specs=$(find biglinux-rpms/specs -maxdepth 1 -name '*.spec' -printf '%f\n' \
+            | sort | jq -R -s -c 'split("\n") | map(select(length > 0))')
+          if [ -n "$ONLY" ]; then
+            specs=$(echo "$specs" | jq -c --arg f "$ONLY" 'map(select(contains($f)))')
+          fi
+          echo "specs=$specs" >> "$GITHUB_OUTPUT"
+          echo "Will build: $specs"
+        env:
+          ONLY: ${{ inputs.only }}
+
+  build-rpms:
+    name: mock ${{ matrix.spec }}
+    needs: discover
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        spec: ${{ fromJson(needs.discover.outputs.specs) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build RPM with mock in a Fedora container
+        run: |
+          mkdir -p results && chmod 777 results
+          docker run --rm --privileged \
+            -e SPEC="biglinux-rpms/specs/${{ matrix.spec }}" \
+            -e MOCK_CHROOT="fedora-rawhide-x86_64" \
+            -v "$PWD:/src:ro" -v "$PWD/results:/results" \
+            registry.fedoraproject.org/fedora:latest \
+            bash -exc '
+              dnf install -y mock git || dnf install -y mock
+              cp -r /src /work
+              chmod -R a+rwX /work /results
+              cd /work
+              # mock refuses to run as root; run it as the mock builder user.
+              useradd builder
+              usermod -aG mock builder
+              su builder -c "mock -r $MOCK_CHROOT --localrepo=enable \
+                --resultdir=/results --rebuild $SPEC"
+            '
+
+      - name: Upload RPM artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rpms-${{ matrix.spec }}
+          path: results/*.rpm
+          if-no-files-found: warn
+          retention-days: 30
+
+  publish-branch:
+    name: Publish RPMs to rpm-packages branch
+    needs: build-rpms
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && !cancelled() && needs.build-rpms.result != 'failed'
+    steps:
+      - name: Fetch build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Commit RPMs to the rpm-packages branch
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git config --global init.defaultBranch rpm-packages
+
+          workdir="$RUNNER_TEMP/rpm-branch"
+          mkdir -p "$workdir"
+          if git ls-remote --exit-code --heads origin rpm-packages >/dev/null 2>&1; then
+            git clone --depth 1 --branch rpm-packages "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$workdir"
+          else
+            git init "$workdir"
+            cd "$workdir"
+            git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          fi
+
+          cd "$workdir"
+          mkdir -p rpms
+          rm -f rpms/*.rpm
+          # Normalize: stage every RPM under its canonical package name
+          # (bigbashview-0.0.0-1.fc41.noarch.rpm -> bigbashview.rpm) so the
+          # image build's fetch script can use stable raw URLs.
+          find "$GITHUB_WORKSPACE/artifacts" -name '*.rpm' | while read -r rpm; do
+            pkg=$(rpm -q --qf '%{NAME}' --nosignature "$rpm" 2>/dev/null \
+              || basename "$rpm")
+            cp -f "$rpm" "rpms/${pkg}.rpm"
+          done
+          ls rpms/
+
+          # repodata so the branch also works as a plain dnf repository
+          docker run --rm -v "$PWD:/repo" \
+            registry.fedoraproject.org/fedora:latest \
+            bash -c "dnf install -y createrepo_c >/dev/null && createrepo_c /repo/rpms"
+
+          git add -A
+          git commit -m "BigLinux RPMs from run ${GITHUB_RUN_ID}" || echo "nothing to commit"
+          git push origin rpm-packages

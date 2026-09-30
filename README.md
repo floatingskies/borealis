@@ -30,6 +30,14 @@ System sounds are the Borealis theme from 2004 by Ivica Ico Bukvic, the most dow
 
 The image also carries a docker-ops style CLI toolkit to what the plain Aurora DX offers: gh ansible-core, git-lfs, jq, ripgrep, fzf, btop, htop, tmux, nodejs, python and a few more. Nothing exotic just handy.
 
+## The BigLinux port (biglinux-rpms)
+
+The BigLinux software stack is ported to RPM and baked in: the noise reductor (Rust PipeWire filter chain plus the neural Ladspa voice filters), Big Control Center, BigBashView (the Bash+HTML interface engine most Big tools run on), Big Store, bigfetch, the session-and-themes engine with the BigAdwaita Kvantum and Plasma themes, the Papient and Material icon themes, the Big plasmoids (appsmenu, window buttons), and the extra tools (WebApps, driver manager, systemd-swap, desktop search, multimedia converters). Every port lives as a Fedora .spec under biglinux-rpms/specs/ and is built by the BigLinux RPM Builds workflow with mock in GitHub CI. Good RPMs land on the rpm-packages branch, and the image build fetches them from there (see recipes/features/biglinux.yml).
+
+The specs are ports in progress, translated from upstream Arch PKGBUILDs whose file lists were verified against the GitHub trees. A failing spec fails only its own mock job, so the RPM set builds incrementally as each port is proven.
+
+One deliberate omission: no BigLinux wallpaper is ported. Borealis keeps its own collection, and files/scripts/install-biglinux.sh actively deletes anything Big-wallpaper-shaped that arrives as a dependency, then re-registers the Borealis collections. Custom kernels, pamac, calamares and the Deepin-era leftovers are also out of scope; the what and why are in biglinux-rpms/README.md.
+
 Finally two Flatpaks, Flatseal and VLC install themselves automatically on boot. This happens in the background. Never delays the desktop even with a slow or missing connection and a small notification tells you when they are ready.
 
 ## The image

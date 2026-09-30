@@ -17,6 +17,7 @@ modules:
   - from-file: features/application-rpms.yml
   - from-file: features/devops.yml
   - from-file: features/kde.yml
+  - from-file: features/biglinux.yml
   - from-file: features/steam.yml
   - from-file: features/flatpaks.yml
   - from-file: features/fonts.yml

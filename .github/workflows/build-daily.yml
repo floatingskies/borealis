@@ -11,6 +11,10 @@ on:
 
   pull_request:
   workflow_dispatch: # allow manually triggering builds
+  workflow_run:
+    workflows: ["BigLinux RPM Builds"] # rebuild when new Big RPMs land
+    types: [completed]
+    branches: [main]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref_name || github.run_id }}

@@ -8,8 +8,15 @@ modules:
     # Disable the abomination known as rootful Docker
     - docker.service
     - docker.socket
+    # BigLinux port: the session-and-themes RPM ships helpers that assume an
+    # Arch-style session bootstrap; Borealis manages these itself.
+    - big-session-init.service
+    - systemd-swap.service
+    - pre-systemd-swap.service
 
 - type: script
   snippets:
   # Disable Starship by default
   - "sed -i '/starship init bash/d' /etc/bashrc"
+  # BigLinux port: the welcome app is an opt-in tool, not a first-boot nudge.
+  - "rm -f /etc/xdg/autostart/big-welcome*.desktop"
