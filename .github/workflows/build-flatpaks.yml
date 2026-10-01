@@ -125,7 +125,7 @@ jobs:
             | grep -E "^$runtime//|^org\.freedesktop\.Sdk\.Extension" || true
 
       - name: Cache build and repo
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cache/flatpak-builder
