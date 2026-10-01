@@ -173,7 +173,7 @@ jobs:
           done
 
       - name: Upload bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           # Not `flatpak-${{ matrix.manifest }}`: matrix.manifest contains a
           # slash, and an artifact name may not contain one.
