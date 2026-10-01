@@ -1,0 +1,125 @@
+app-id: br.com.biglinux.BigControlCenter
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+command: bigcontrolcenter
+
+# Big Control Center is a GTK4 control panel that lists the system's apps and
+# settings applets. On an immutable base /usr is read-only and the only
+# user-installable layer is Flatpak, so the permissions are deliberately narrow:
+#
+#   --talk-name=org.freedesktop.Flatpak
+#       The app list is enumerated over the session bus rather than by scanning
+#       host /usr/share/applications, which a sandbox cannot see. This is the
+#       same interface GNOME Software and Bazaar use.
+#   --filesystem=~/.config:rw
+#       bigcontrolcenter-session edits ~/.config/kwinrc, and the panel writes its
+#       own window state. Scoped to config so it cannot touch anything else in
+#       the home directory.
+#
+# There is deliberately NO --filesystem=host: the panel shows and launches apps,
+# it does not manage the base system, which is not mutable here anyway.
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  # GTK4 renders through GL; without the DRM device the panel falls back to
+  # llvmpipe (or fails to pick a driver at all, e.g. "MESA-EGL: warning: failed
+  # to get driver name").
+  - --device=dri
+  - --talk-name=org.freedesktop.Flatpak
+  # Read-only access to the Flatpak export trees. Each installed app publishes
+  # its icon at exports/share/icons/hicolor/<size>/apps/<app-id>.svg. The host
+  # icon themes are not part of any runtime, so without this the panel cannot
+  # show the artwork of host Flatpaks and falls back to a generic icon. Read
+  # only, and only the export farms -- the per-app directories are not exposed.
+  - --filesystem=~/.local/share/flatpak/exports/share/icons:ro
+  - --filesystem=/var/lib/flatpak/exports/share/icons:ro
+  # The entries above are symlinks that point back into .../flatpak/app/<id>/
+  # current/active/export/... . Without the app tree mounted they dangle inside
+  # the sandbox and os.path.exists() follows the link to nothing, so the icons
+  # have to be readable too. Read only, and only the per-installation trees.
+  - --filesystem=~/.local/share/flatpak/app:ro
+  - --filesystem=/var/lib/flatpak/app:ro
+  - --filesystem=~/.config:rw
+
+cleanup:
+  - /app/share/man
+  - /app/bin/__pycache__
+  - '*.a'
+  - '*.la'
+
+modules:
+  # ---------------------------------------------------------------------
+  # Boralis port patches. See the patch header for what each hunk is about:
+  # PAMAC removal, Big Store -> Bazaar, KF5 service paths -> KF6, and the
+  # Flatpak-over-D-Bus app enumeration.
+  - name: bigcontrolcenter
+    buildsystem: simple
+    build-commands:
+      # BigControlCenter ships its payload under bigcontrolcenter/usr/... inside
+      # the tarball, so the payload is moved to the module root first; the patch
+      # paths are written against that layout.
+      - mv bigcontrolcenter/* .
+      - rmdir bigcontrolcenter
+      - install -d /app/share/biglinux/bigcontrolcenter
+      - cp -a usr/share/biglinux/bigcontrolcenter/. /app/share/biglinux/bigcontrolcenter/
+      - install -Dm755 usr/bin/bigcontrolcenter /app/bin/bigcontrolcenter
+      - install -Dm755 usr/bin/bigcontrolcenter-session /app/bin/bigcontrolcenter-session
+      - install -Dm755 usr/bin/bigcontrolcenter-menu-manager /app/bin/bigcontrolcenter-menu-manager
+      - install -Dm755 usr/bin/guvcview-verify-busy /app/bin/guvcview-verify-busy
+      - install -Dm755 usr/bin/waydroid-gui-big /app/bin/waydroid-gui-big
+      - install -Dm644 usr/share/applications/bigcontrolcenter.desktop
+        /app/share/applications/br.com.biglinux.BigControlCenter.desktop
+      - install -d /app/share/icons/hicolor/scalable/apps
+      # Flatpak only exports icon files named after the app-id, so the panel
+      # icon is installed under that name. The other two are artwork the panel
+      # references by absolute path at runtime (device dialogs), so they are
+      # kept as plain files inside the app.
+      - install -Dm644 usr/share/icons/hicolor/scalable/apps/bigcontrolcenter.svg
+        /app/share/icons/hicolor/scalable/apps/br.com.biglinux.BigControlCenter.svg
+      - install -Dm644 usr/share/icons/hicolor/scalable/apps/ios-usb.svg
+        /app/share/icons/hicolor/scalable/apps/ios-usb.svg
+      - install -Dm644 usr/share/icons/hicolor/scalable/apps/android-usb.svg
+        /app/share/icons/hicolor/scalable/apps/android-usb.svg
+      # gettext catalogs. Upstream ships 29 already-compiled .mo files under
+      # usr/share/locale (no .po), so they are copied as-is.
+      - install -d /app/share/locale
+      - cp -a usr/share/locale/. /app/share/locale/ 2>/dev/null || true
+      # Our own translations, if any have been added under flatpaks/i18n/.
+      # update-translations.sh regenerates bigcontrolcenter.pot from the patched
+      # tree; a translator adds <lang>.po beside it and it is compiled here.
+      # No .po ships yet, so this is a no-op until someone adds a language.
+      - |
+        set -e
+        if [ -d i18n ]; then
+          for po in i18n/*.po; do
+            [ -e "$po" ] || continue
+            lang=$(basename "$po" .po)
+            locale_dir="${lang//-/_}"
+            msgfmt -o "/tmp/${lang}.mo" "$po"
+            install -Dm644 "/tmp/${lang}.mo" \
+              "/app/share/locale/${locale_dir}/LC_MESSAGES/bigcontrolcenter.mo"
+          done
+        fi
+      # The panel is a plain python3 app using PyGObject, which the GNOME
+      # runtime already provides, so there is nothing to pip install. Shebang
+      # rewrite is not needed: /usr/bin/env python3 resolves inside the sandbox.
+    sources:
+      - type: archive
+        url: https://github.com/biglinux/bigcontrolcenter/archive/refs/heads/main.tar.gz
+        sha256: b970e41148f02de10420c279e1a1dd75d41557079196a277957f55cdc87cb988
+      # Patches must be declared as sources: a module-level `patches:` key is
+      # not part of the BuilderModule schema, and flatpak-builder only emits a
+      # warning for it while silently building the app unpatched.
+      - type: patch
+        path: patches/bigcontrolcenter/0001-flatpak-immutable.patch
+      - type: patch
+        path: patches/bigcontrolcenter/0002-immutable-paths.patch
+      - type: patch
+        path: patches/bigcontrolcenter/0003-i18n.patch
+      # Translations we maintain ourselves. Currently just the .pot template
+      # that update-translations.sh regenerates; drop <lang>.po files in the
+      # same directory and they are compiled into the app.
+      - type: dir
+        path: i18n

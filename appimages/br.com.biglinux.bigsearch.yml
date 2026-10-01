@@ -1,0 +1,72 @@
+# Big Search as an AppImage.
+#
+# Same upstream tarball as flatpaks/br.com.biglinux.bigsearch.yml, laid out as
+# an AppDir instead of a Flatpak. The two ports share the pin on purpose: when
+# upstream moves, one sha256 bump updates both.
+#
+# Why this one is the easiest app in the set to bundle: big-search is a Rust
+# binary with no desktop toolkit bindings, so there is no GTK, no Qt and no
+# Python to ship. What it needs at runtime is libc and nothing else, which is
+# why the runtime-packages list below is the shortest one that still works.
+app-id: br.com.biglinux.bigsearch
+name: Big Search
+summary: Fast local search by file name and content
+categories:
+  - Utility
+  - System
+license: GPL-3.0-or-later
+homepage: https://github.com/biglinux/bigsearch
+
+# Run by AppRun, which also puts $APPDIR/usr/bin on PATH.
+exec: big-search
+
+# Bundled into the AppDir by dpkg-deb -x, not installed into the build image.
+#
+# A statically linked musl build would need none of this, but upstream pins a
+# gnu target and patching the toolchain here would mean the AppImage is no
+# longer built from what upstream ships. The glibc floor is noted in the README
+# instead.
+runtime-packages:
+  - libc6
+  - libgcc-s1
+
+cleanup:
+  - usr/share/man
+  - usr/share/doc
+  - '*.a'
+  - '*.la'
+  - '*.pyc'
+
+build-commands:
+  # --ignore-rust-version for the same reason the flatpak manifest gives it:
+  # the workspace declares rust-version = 1.98.1 while pinning that exact
+  # toolchain in rust-toolchain.toml. The build image ships 1.98.0 and the
+  # field is an MSRV declaration, not a real constraint. Nothing in the code
+  # needs the patch release.
+  - cd src && cargo build --release --locked --ignore-rust-version -p big-search
+  - install -Dm755 src/target/release/big-search "$APPDIR/usr/bin/big-search"
+  - install -Dm644 src/LICENSE "$APPDIR/usr/share/doc/big-search/LICENSE" 2>/dev/null || true
+  # No upstream .desktop or icon exists for this one (it is a CLI tool), so the
+  # entry is written here. That is also why the AppImage is not what a user
+  # would normally install for the GUI search panel: big-search-settings, a
+  # separate crate in the same workspace, is the part that draws a window.
+  - |
+    mkdir -p "$APPDIR/usr/share/applications"
+    cat >"$APPDIR/usr/share/applications/br.com.biglinux.bigsearch.desktop" <<'DESKTOP'
+    [Desktop Entry]
+    Type=Application
+    Name=Big Search
+    Comment=Fast local search by file name and content
+    Exec=big-search
+    Icon=utilities-terminal
+    Terminal=true
+    Categories=Utility;System;
+    Keywords=search;find;index;content;
+    NoDisplay=true
+    DESKTOP
+
+sources:
+  - url: https://github.com/biglinux/bigsearch/archive/refs/heads/main.tar.gz
+    sha256: 081e21069e2111a7f241ab0297fc5c2bfc6abf9ce2a4f4d39fcc2f4abb0db8f0
+    dest: src
+    strip-components: 1

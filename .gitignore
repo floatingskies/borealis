@@ -1,6 +1,13 @@
+# Build outputs
+/build/
+/out/
+/appimages/out/
+/*.AppImage
+
+# Locally vendored sources fetched by helper scripts
+/appimages/cache/
+
+# Signing keys (nothing here is signed any more, kept so an old key is never
+# accidentally committed back)
 cosign.key
 cosign.private
-/Containerfile
-*.iso
-*.iso-CHECKSUM
-output/biglinux-rpms/sources/

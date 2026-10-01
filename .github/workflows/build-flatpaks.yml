@@ -1,0 +1,216 @@
+name: build-flatpaks
+
+# Builds the BigLinux Flatpaks declared in flatpaks/*.yml and publishes them as
+# a rolling GitHub release.
+#
+# The release tag is the literal string "flatpaks" and is force-updated on every
+# run, which gives the image a single stable URL to fetch from:
+#   https://github.com/floatingskies/big-fedora/releases/download/flatpaks/<app-id>-<arch>.flatpak
+#
+# Two things this deliberately does NOT do:
+#   * build one architecture and re-bundle it as the other. flatpak build-bundle
+#     --arch= only relabels; the bytes are still the build architecture. Each
+#     architecture is built on its own native runner.
+#   * hardcode runtime or SDK versions. They are read out of each manifest, so
+#     adding a manifest that targets a newer GNOME needs no edit here.
+#
+# Trigger: on push touching flatpaks/, on manual dispatch, and weekly so
+# dependency drift (pip and cargo both resolve live) gets caught.
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - 'flatpaks/**'
+      - '.github/workflows/build-flatpaks.yml'
+  pull_request:
+    paths:
+      - 'flatpaks/**'
+      - '.github/workflows/build-flatpaks.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 1'
+
+concurrency:
+  group: flatpaks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  # The rolling release every bundle lands in. flatpaks-bake.yml fetches from
+  # this same name, so the two only have to agree here.
+  RELEASE_TAG: flatpaks
+
+jobs:
+  discover:
+    name: Discover manifests
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        run: |
+          set -euo pipefail
+          shopt -s nullglob nullglob
+          matrix=()
+          for m in flatpaks/*.yml flatpaks/*.yaml; do
+            [[ -e $m ]] || continue
+            app_id="$(sed -n 's/^app-id:[[:space:]]*//p' "$m" | head -1)"
+            if [[ -z $app_id ]]; then
+              echo "::warning file=$m::no app-id, skipping"
+              continue
+            fi
+            echo "found $m -> $app_id"
+            # One entry per architecture. Every manifest in the tree currently
+            # targets the same set; if that ever diverges this is where to say
+            # so per manifest.
+            matrix+=("{\"manifest\":\"$m\",\"app_id\":\"$app_id\",\"arch\":\"x86_64\"}")
+            matrix+=("{\"manifest\":\"$m\",\"app_id\":\"$app_id\",\"arch\":\"aarch64\"}")
+          done
+          if (( ${#matrix[@]} == 0 )); then
+            echo "::error::no flatpak manifests found under flatpaks/"
+            exit 1
+          fi
+          # Emitted as a real JSON array: fromJSON() rejects the
+          # space-separated form, which is what this used to produce.
+          printf '{"entries":[%s]}\n' "$(IFS=,; echo "${matrix[*]}")" \
+            | jq -c . > matrix.json
+          echo "matrix=$(cat matrix.json)" >> "$GITHUB_OUTPUT"
+          jq -c '.entries[]' matrix.json
+
+  build:
+    name: ${{ matrix.app_id }} (${{ matrix.arch }})
+    needs: discover
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        entry: ${{ fromJSON(needs.discover.outputs.matrix).entries }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install flatpak-builder
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            flatpak-builder flatpak flatpak-xdg-utils ostree bubblewrap \
+            desktop-file-utils appstream jq
+
+      - name: Install the SDK this manifest asks for
+        run: |
+          set -euo pipefail
+          manifest="${{ matrix.entry.manifest }}"
+          runtime=$(sed -n 's/^runtime:[[:space:]]*//p' "$manifest" | head -1)
+          version=$(sed -n 's/^runtime-version:[[:space:]]*//p' "$manifest" | head -1 | tr -d "'\"")
+          flatpak remote-add --if-not-exists flathub \
+            https://dl.flathub.org/repo/flathub.flatpakrepo
+          echo "installing $runtime//$version and its sdk extensions"
+          # Extensions are read out of the manifest rather than hardcoded, so a
+          # manifest that needs rust (bigsearch, webapps) just works. Written
+          # out as a list and passed to flatpak install, which resolves the
+          # subdir itself.
+          mapfile -t exts < <(sed -n '/^sdk-extensions:/,/^[a-z]/p' "$manifest" \
+            | sed -n 's/^[[:space:]]*-[[:space:]]*//p' | tr -d "'\"")
+          flatpak install -y --arch="${{ matrix.arch }}" flathub \
+            "$runtime//$version" \
+            "$(echo "$runtime" | sed 's/Platform/Sdk/')//$version" \
+            "${exts[@]}"
+          flatpak list --arch="${{ matrix.arch }}" --columns=ref \
+            | grep -E "^$runtime//|^org\.freedesktop\.Sdk\.Extension" || true
+
+      - name: Cache build and repo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/flatpak-builder
+            .flatpak-builder
+          # Keyed on the manifest, so a change to any manifest rebuilds only
+          # the apps it affects.
+          key: >-
+            flatpak-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(matrix.entry.manifest) }}
+          restore-keys: |
+            flatpak-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          manifest="${{ matrix.entry.manifest }}"
+          app_id="${{ matrix.entry.app_id }}"
+          arch="${{ matrix.arch }}"
+          dir="build/$app_id"
+          mkdir -p out
+          # --disable-download because the SDKs are already installed above, and
+          # --repo=origin so the run is reproducible from the pinned commit
+          # recorded in the app's .flatpak-builder directory.
+          flatpak-builder --user --force-clean --disable-download \
+            --repo=origin --arch="$arch" "$dir" "$manifest"
+          # One bundle, for the architecture this runner actually built.
+          flatpak build-bundle "$dir/repo" "out/$app_id-$arch.flatpak" \
+            "$app_id" stable --arch="$arch"
+          ls -lh out/
+
+      - name: Lint
+        run: |
+          set -euo pipefail
+          app_id="${{ matrix.entry.app_id }}"
+          # desktop-file-validate and appstreamcli are advisory here: upstream
+          # entries are not always clean and a warning must not block the image
+          # from getting a working binary.
+          shopt -s nullglob
+          for d in "build/$app_id/files/share/applications/"*.desktop; do
+            desktop-file-validate "$d" \
+              || echo "::warning file=$d::desktop-file-validate reported issues"
+          done
+          for m in "build/$app_id/files/share/metainfo/"*.xml; do
+            appstreamcli validate --no-net "$m" \
+              || echo "::warning file=$m::appstreamcli validate reported issues"
+          done
+
+      - name: Upload bundle
+        uses: actions/upload-artifact@v4
+        with:
+          # Not `flatpak-${{ matrix.manifest }}`: matrix.manifest contains a
+          # slash, and an artifact name may not contain one.
+          name: flatpak-${{ matrix.entry.app_id }}-${{ matrix.arch }}
+          path: out/*.flatpak
+          retention-days: 30
+          if-no-files-found: error
+
+  release:
+    name: Publish rolling release
+    needs: [discover, build]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: bundles
+      - name: Show what is being published
+        run: find bundles -name '*.flatpak' -printf '%p %k KB\n' | sort
+      - name: Publish to the rolling "flatpaks" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${RELEASE_TAG}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            # Reuse the rolling release, replacing its assets wholesale so a
+            # manifest that disappears does not leave a stale bundle behind.
+            gh release upload "$tag" bundles/*/*.flatpak --clobber
+            gh release edit "$tag" --title "Flatpaks (rolling)" --notes "Rebuilt automatically from flatpaks/*.yml. Do not edit."
+          else
+            gh release create "$tag" bundles/*/*.flatpak \
+              --title "Flatpaks (rolling)" \
+              --notes "Rebuilt automatically from flatpaks/*.yml. Do not edit." \
+              --target "${{ github.sha }}"
+          fi
+          echo "release: https://github.com/${{ github.repository }}/releases/download/$tag/"

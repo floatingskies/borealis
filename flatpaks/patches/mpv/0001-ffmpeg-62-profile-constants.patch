@@ -1,0 +1,42 @@
+Build against FFmpeg 62's renamed profile constants
+
+mpv 0.40.0 does not compile against the FFmpeg in org.gnome.Sdk//51
+(libavformat 62.12.102, libavcodec 62.28.102). Three uses of the AVCodecProfile
+constants in demux/demux_mkv.c still say FF_PROFILE_*:
+
+    ../demux/demux_mkv.c:2203:32: error: 'FF_PROFILE_ARIB_PROFILE_A' undeclared
+    ../demux/demux_mkv.c:2209:32: error: 'FF_PROFILE_ARIB_PROFILE_C' undeclared
+    ../demux/demux_mkv.c:2212:29: error: 'FF_PROFILE_UNKNOWN' undeclared
+
+FFmpeg moved the AVCodecProfile enum from libavcodec/avcodec.h under the
+FF_PROFILE_ prefix to libavutil/avutil.h under AV_PROFILE_ in 7.x/8.x, and
+dropped the old spellings. GCC suggests exactly this in each case
+("did you mean 'AV_PROFILE_ARIB_PROFILE_A'?"), so the rename is mechanical and
+semantics-preserving: same enum, same values, same three uses, all of them in
+the ARIB caption handling of the Matroska demuxer.
+
+This is a source-level compatibility patch, not a behaviour change. It is kept
+here rather than in the manifests because both converters need it, and
+flatpaks/modules/mpv.yml is the single source of truth for the mpv build.
+--- a/demux/demux_mkv.c
++++ b/demux/demux_mkv.c
+@@ -2200,16 +2200,16 @@
+             // [0x30..0x37] are component tags utilized for
+             // non-mobile captioning service ("profile A").
+             if (component_tag >= 0x30 && component_tag <= 0x37)
+-                lav->profile = FF_PROFILE_ARIB_PROFILE_A;
++                lav->profile = AV_PROFILE_ARIB_PROFILE_A;
+             break;
+         case 0x0012:
+             // component tag 0x87 signifies a mobile/partial reception
+             // (1seg) captioning service ("profile C").
+             if (component_tag == 0x87)
+-                lav->profile = FF_PROFILE_ARIB_PROFILE_C;
++                lav->profile = AV_PROFILE_ARIB_PROFILE_C;
+             break;
+         }
+-        if (lav->profile == FF_PROFILE_UNKNOWN)
++        if (lav->profile == AV_PROFILE_UNKNOWN)
+             MP_WARN(demuxer, "ARIB caption profile %02x / %04x not supported.\n",
+                     component_tag, data_component_id);
+     }

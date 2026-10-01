@@ -1,0 +1,181 @@
+Borealis: mark the new settings strings for translation
+
+The KDE System Settings enumeration and the native/Flatpak settings table were
+added in patch 0001, but every user-visible string in them was hardcoded
+English. Nothing in that new surface could ever reach the translation template,
+so a translator working from bigcontrolcenter.pot would never see these strings
+and could not translate them.
+
+Upstream's update_translations.sh extracts with:
+    xgettext --language=Python --keyword=_ --keyword=N_ ...
+so this patch uses both markers the same way:
+
+  * N_() at the definition site marks a string for extraction without
+    translating it there. Used for the values in KDE_SETTING_SUMMARIES, the
+    label and description of every SETTINGS_FALLBACKS row, and the generic
+    "KDE System Settings" description.
+  * _() at the display site translates it, in _find_kde_settings() and
+    _find_extra_settings(). The "(Flatpak)" suffix becomes a proper format
+    string, _("%s (Flatpak)"), so the word "Flatpak" is translatable too
+    rather than being glued onto an already-translated description.
+
+The new self-healing launch messages in ui/application.py already use _()
+inline, so xgettext picks them up without any change here.
+
+Nothing about the panel's behaviour changes: N_() is a no-op at runtime, and the
+existing 28 compiled catalogs continue to be found through locale_dir() from
+patch 0002.
+diff -Naur --no-dereference cc-final/bigcontrolcenter-main/bigcontrolcenter/usr/share/biglinux/bigcontrolcenter/utils/app_finder.py cc-i18n/bigcontrolcenter-main/bigcontrolcenter/usr/share/biglinux/bigcontrolcenter/utils/app_finder.py
+--- a/bigcontrolcenter/usr/share/biglinux/bigcontrolcenter/utils/app_finder.py
++++ b/bigcontrolcenter/usr/share/biglinux/bigcontrolcenter/utils/app_finder.py
+@@ -31,6 +31,19 @@
+         return x
+ 
+ 
++def N_(message):
++    """
++    Mark a string for translation without translating it here.
++
++    xgettext extracts anything wrapped in N_() so it reaches the .pot, while
++    the value stays English at definition time; translate it with _() where it
++    is actually displayed. Upstream lists N_ as an extraction keyword in
++    update_translations.sh but never defined the helper anywhere, so anything
++    using it raised NameError at import time.
++    """
++    return message
++
++
+ class AppFinder:
+     """
+     Utility class to find desktop applications and generate program information
+@@ -389,7 +402,7 @@
+                     # kcmshell6 is a host binary; run_program routes this through
+                     # flatpak-spawn --host automatically.
+                     "app_exec": "kcmshell6 " + module_id,
+-                    "app_description": comment or self._kde_setting_summary(module_id),
++                    "app_description": comment or _(self._kde_setting_summary(module_id)),
+                     "app_icon": icon or self.KDE_DEFAULT_ICON,
+                     "app_categories": self._kde_category(module_id, name, icon),
+                 }
+@@ -399,27 +412,27 @@
+     # Short, honest one-liners for the modules whose desktop file has no
+     # Comment=. Only used to fill an otherwise empty description.
+     KDE_SETTING_SUMMARIES = {
+-        "kcm_about-distro": "System and distribution information",
+-        "kcm_animations": "Animation speed and style",
+-        "kcm_autostart": "Applications started at login",
+-        "kcm_baloofile": "File search indexing",
+-        "kcm_colors": "Colour scheme",
+-        "kcm_componentchooser": "Default applications",
+-        "kcm_cursortheme": "Pointer shape",
+-        "kcm_desktoppaths": "Personal folders",
+-        "kcm_icons": "Icon theme",
+-        "kcm_keyboard": "Keyboard layout and shortcuts",
+-        "kcm_kscreen": "Displays and layout",
+-        "kcm_lookandfeeltool": "Global theme",
+-        "kcm_nightlight": "Night light",
+-        "kcm_notifications": "Notifications",
+-        "kcm_privacy": "Privacy and security",
+-        "kcm_softwareupdate": "Software updates",
+-        "kcm_users": "Users and accounts",
++        "kcm_about-distro": N_("System and distribution information"),
++        "kcm_animations": N_("Animation speed and style"),
++        "kcm_autostart": N_("Applications started at login"),
++        "kcm_baloofile": N_("File search indexing"),
++        "kcm_colors": N_("Colour scheme"),
++        "kcm_componentchooser": N_("Default applications"),
++        "kcm_cursortheme": N_("Pointer shape"),
++        "kcm_desktoppaths": N_("Personal folders"),
++        "kcm_icons": N_("Icon theme"),
++        "kcm_keyboard": N_("Keyboard layout and shortcuts"),
++        "kcm_kscreen": N_("Displays and layout"),
++        "kcm_lookandfeeltool": N_("Global theme"),
++        "kcm_nightlight": N_("Night light"),
++        "kcm_notifications": N_("Notifications"),
++        "kcm_privacy": N_("Privacy and security"),
++        "kcm_softwareupdate": N_("Software updates"),
++        "kcm_users": N_("Users and accounts"),
+     }
+ 
+     def _kde_setting_summary(self, module_id):
+-        return self.KDE_SETTING_SUMMARIES.get(module_id, "KDE System Settings")
++        return self.KDE_SETTING_SUMMARIES.get(module_id, N_("KDE System Settings"))
+ 
+     # ------------------------------------------------------------------
+     # Settings that are not part of the KDE System Settings.
+@@ -434,34 +447,32 @@
+     # launched. The Flatpak ids are real Flathub app ids; the panel does not
+     # install anything, it only points at what is there.
+     SETTINGS_FALLBACKS = (
+-        ("volume-mixer", "Volume Mixer", "Per-application audio levels",
++        ("volume-mixer", N_("Volume Mixer"), N_("Per-application audio levels"),
+          "audio-volume-high", "Multimedia", "pavucontrol", ""),
+-        ("disks", "Disks & Storage", "Drives, partitions and health",
+-         "drive-harddisk", "Hardware", "gnome-disks",
+-         "org.gnome.DiskUtilityAnalyzer"),
+-        ("seahorse", "Passwords & Keys", "Certificates and stored keys",
++        ("disks", N_("Disks & Storage"), N_("Drives, partitions and health"),
++         "drive-harddisk", "Hardware", "gnome-disks", "org.gnome.DiskUtilityAnalyzer"),
++        ("seahorse", N_("Passwords & Keys"), N_("Certificates and stored keys"),
+          "dialog-password", "System", "seahorse", "org.gnome.seahorse"),
+-        ("file-manager", "File Manager", "Browse and manage files",
++        ("file-manager", N_("File Manager"), N_("Browse and manage files"),
+          "system-file-manager", "System", "dolphin", "org.kde.dolphin"),
+-        ("terminal", "Terminal", "Command line",
++        ("terminal", N_("Terminal"), N_("Command line"),
+          "utilities-terminal", "System", "konsole", "org.kde.konsole"),
+-        ("text-editor", "Text Editor", "Edit text files",
++        ("text-editor", N_("Text Editor"), N_("Edit text files"),
+          "accessories-text-editor", "System", "kate", "org.kde.kate"),
+-        ("image-viewer", "Image Viewer", "View and rotate images",
++        ("image-viewer", N_("Image Viewer"), N_("View and rotate images"),
+          "image-x-generic", "Multimedia", "gwenview", "org.kde.gwenview"),
+-        ("video-player", "Video Player", "Play video files",
++        ("video-player", N_("Video Player"), N_("Play video files"),
+          "multimedia-player", "Multimedia", "mpv", "org.videolan.VLC"),
+-        ("document-viewer", "Document Viewer", "Read PDF documents",
++        ("document-viewer", N_("Document Viewer"), N_("Read PDF documents"),
+          "application-pdf", "System", "okular", "org.kde.okular"),
+-        ("archive-manager", "Archive Manager", "Create and extract archives",
++        ("archive-manager", N_("Archive Manager"), N_("Create and extract archives"),
+          "application-zip", "System", "ark", "org.kde.ark"),
+-        ("screenshot", "Screenshot", "Capture the screen",
++        ("screenshot", N_("Screenshot"), N_("Capture the screen"),
+          "camera-photo", "Personalization", "spectacle", "org.kde.spectacle"),
+-        ("calculator", "Calculator", "Do sums",
++        ("calculator", N_("Calculator"), N_("Do sums"),
+          "accessories-calculator", "System", "kcalc", "org.kde.kcalc"),
+-        ("font-viewer", "Font Viewer", "Preview installed fonts",
+-         "preferences-desktop-font", "Personalization", "kfontview",
+-         "org.kde.fontviewer"),
++        ("font-viewer", N_("Font Viewer"), N_("Preview installed fonts"),
++         "preferences-desktop-font", "Personalization", "kfontview", "org.kde.fontviewer"),
+     )
+ 
+     def _host_has_commands(self, commands):
+@@ -497,9 +508,11 @@
+                 entries.append(
+                     {
+                         "app_id": app_id,
+-                        "app_name": label,
++                        # N_() marks these for xgettext at definition time;
++                        # _() translates them where they are displayed.
++                        "app_name": _(label),
+                         "app_exec": native,
+-                        "app_description": description,
++                        "app_description": _(description),
+                         "app_icon": icon,
+                         "app_categories": categories,
+                     }
+@@ -508,9 +521,9 @@
+                 entries.append(
+                     {
+                         "app_id": "flatpak-" + app_id,
+-                        "app_name": label,
++                        "app_name": _(label),
+                         "app_exec": "flatpak run " + flatpak_id,
+-                        "app_description": description + " (Flatpak)",
++                        "app_description": _("%s (Flatpak)") % _(description),
+                         "app_icon": icon,
+                         "app_categories": categories,
+                     }
