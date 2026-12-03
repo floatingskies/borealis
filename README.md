@@ -143,6 +143,23 @@ The images are signed with cosign. The public key sits at `cosign.pub` in the
 repo, and the live ISOs carry the signature and attestation files. cosign
 verify with the key if you care about that kind of thing.
 
+The signing key must be unencrypted: cosign cannot use a
+passphrase-protected key in CI, and that is what `SIGNING_SECRET` has to
+hold. Generate the pair with an empty passphrase, put the private key in the
+repository secret, and commit the matching public key:
+
+```
+COSIGN_PASSWORD="" cosign generate-key-pair
+gh secret set SIGNING_SECRET < cosign.key
+```
+
+`cosign.key` and `cosign.private` are gitignored and must never be
+committed. The build fails with `Unable to find private/public key pair`
+when `SIGNING_SECRET` is unset, and image verification fails when
+`cosign.pub` does not match the key in the secret. Rotating the pair
+replaces `cosign.pub`, so images and ISOs signed with the previous key no
+longer verify; the old public key stays readable in git history.
+
 ## How the repo is laid out
 
 The recipes folder holds the two channel files, `borealis-latest.yml` and

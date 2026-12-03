@@ -23,6 +23,10 @@ jobs:
       contents: read
       packages: write
       id-token: write
+    env:
+      # SIGNING_SECRET holds an unencrypted cosign key (see README), so cosign
+      # must never try to prompt for a password in CI.
+      COSIGN_PASSWORD: ""
     strategy:
       fail-fast: false # stop GH from cancelling all matrix builds if one fails
       matrix:
