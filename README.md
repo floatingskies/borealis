@@ -29,19 +29,26 @@ The guiding priorities, in order, are:
 
 ## What is baked in
 
-The desktop wallpaper is `borealis-fire-forest.jpg`, from the `Borealis`
-collection that ships inside the image. It shows up exactly once on first login,
-so you can change it freely afterwards, and the same artwork is used on the
-login screen, so you never see the base Aurora wallpaper during boot. The
-`Auveiss-Modified` and `Nature` collections are baked into the image with no
-build time downloads and show up in the normal Plasma wallpaper picker. I
-deliberately removed the Ubuntu, System76 and Framework wallpaper packs that the
-fork this started from shipped.
+The default desktop wallpaper is `borealis-snow-forest.jpg`, from the
+`Borealis` collection that ships inside the image. All five images
+(`firewatch-tower`, `morning`, `snow-forest`, `steeps-of-aurora` and
+`windwaker-island`) are baked in with no build time downloads and show up in
+the normal Plasma wallpaper picker. The default shows up exactly once on first
+login, so you can change it freely afterwards, and the build points the login
+screen at the same file, so you never see the base Aurora wallpaper during
+boot.
 
 Firefox is the browser, installed as an RPM, and the interface font defaults to
 Intel One Mono, matching [Floatfin](https://github.com/floatingskies/floatfin)
 so both images feel related. Steam comes from the negativo17 repo but never
 autostarts.
+
+The logo is the Borealis mark from `borealis logo.png` in the repo root. The
+build ships it (rendered to 512px) as `/usr/share/pixmaps/borealis-logo.png`,
+names it the default `LOGO` icon in `os-release` (so Settings → About uses
+it), and uses the plymouth splash watermark rendered from the same artwork, so
+boot, login and desktop all show one logo. The rendered sizes live in
+`files/branding/`, because the build never resizes artwork.
 
 A few KDE tweaks make Plasma feel snappier on old hardware: KWin runs on the
 OpenGL core profile and animations run at half speed, while blur and shadows
@@ -75,6 +82,11 @@ The image is an overlay on Aurora DX following its image channels.
 `ghcr.io/floatingskies/borealis:stable` tracks Aurora's stable stream and is
 rebuilt weekly on Tuesdays. `ghcr.io/floatingskies/borealis:latest` tracks
 Aurora's latest stream and is rebuilt daily.
+
+Both channels are rechunked with [chunkah](https://github.com/coreos/chunkah)
+into at most 256 layers before they are pushed, so an update only downloads the
+layers whose contents actually changed instead of the whole base diff.
+Rechunking needs podman, so the build workflows use it as the build driver.
 
 ## Installing
 
@@ -114,6 +126,13 @@ This is the shared BlueBuild script from the Universal Blue templates, so
 either the recipe file or its short name works. You need the bluebuild CLI
 (`curl --proto '=https' --tlsv1.2 -sSf https://sh.blue-build.org | sh`).
 
+To reproduce the CI rechunking locally, build with podman and ask bluebuild for
+chunkah, since chunkah is a post-build step and refuses the default driver:
+
+```
+BB_BUILD_CHUNKAH=true bluebuild build --build-driver podman recipes/borealis-stable.yml
+```
+
 ## Verifying
 
 The images are signed with cosign. The public key sits at `cosign.pub` in the
@@ -126,21 +145,25 @@ The recipes folder holds the two channel files, `borealis-latest.yml` and
 `borealis-stable.yml`, and every feature is its own small file under
 `recipes/features/`. Static files live under `files/` and get copied verbatim
 into the image by the features that need them; shell scripts referenced by
-recipes sit in `files/scripts/`. The installer folder is the titanoboa live ISO
-builder, and the GitHub workflows in `.github/workflows/` build the images,
-the ISOs, and publish the releases.
+recipes sit in `files/scripts/`. `branding/` holds the artwork sources and
+`files/branding/` holds the sizes rendered from them that the branding feature
+installs, because builds never resize or download artwork. The installer folder
+is the titanoboa live ISO builder, and the GitHub workflows in
+`.github/workflows/` build the images, the ISOs, and publish the releases.
 
 ## How the first-boot Flatpaks work
 
 This is the managed list approach Bluefin uses. The file `files/flatpaks/etc/flatpak/install`
 lists app ids, one per line, with `#` comments allowed. A small systemd service
-runs once at first boot, adds Flathub if it is missing, installs the list, and
-writes a stamp under /var so it never repeats. The stamp lives in /var, which
-means a rebase wipes it and the defaults come back on the next image. Nothing
-is baked into the image, so the apps update normally on the running system.
-If the network is down the service just retries quietly in the background. The
-whole thing is intentionally boring, and editing the list is all that is needed
-to change what new systems get.
+runs once at first boot, adds Flathub if it is missing, installs the list one
+app at a time (so a renamed or retired id cannot block the rest), and writes a
+stamp under /var so it never repeats. The stamp is only written after every app
+succeeded, so a missing network or a bad id just retries quietly in the
+background. The stamp lives in /var, which means a rebase wipes it and the
+defaults come back on the next image. Nothing is baked into the image, so the
+apps update normally on the running system. The whole thing is intentionally
+boring, and editing the list is all that is needed to change what new systems
+get.
 
 ## Maintaining this repo
 

@@ -9,6 +9,11 @@
 # A stamp is written under /var, so this runs once per image. /var is reset by
 # `bootc switch` (rebase), which is intentional: after rebasing to a new base,
 # the default Flatpaks are installed again automatically.
+#
+# Apps are installed one at a time so one bad entry (a renamed or retired
+# app-id) cannot stop the rest from installing. The stamp is only written when
+# every app succeeded; otherwise systemd retries the whole list in the
+# background, and apps that already made it are skipped on the next run.
 set -euo pipefail
 
 INSTALL_LIST=/etc/flatpak/install
@@ -43,9 +48,26 @@ if [[ -f "${REMOVE_LIST}" ]]; then
     done < "${REMOVE_LIST}"
 fi
 
-echo "borealis-flatpak-manager: installing ${#ids[@]} flatpak(s)"
-flatpak install --system --noninteractive --assumeyes flathub "${ids[@]}"
+failed=()
+installed=0
+for id in "${ids[@]}"; do
+    if flatpak info --system "${id}" >/dev/null 2>&1; then
+        echo "borealis-flatpak-manager: ${id} is already installed"
+        continue
+    fi
+    if flatpak install --system --noninteractive --assumeyes flathub "${id}"; then
+        installed=$((installed + 1))
+    else
+        echo "borealis-flatpak-manager: failed to install ${id}" >&2
+        failed+=("${id}")
+    fi
+done
+
+if [[ ${#failed[@]} -gt 0 ]]; then
+    echo "borealis-flatpak-manager: ${#failed[@]} app(s) failed (${failed[*]}), leaving the stamp unset so systemd retries" >&2
+    exit 1
+fi
 
 mkdir -p "$(dirname "${STAMP}")"
 touch "${STAMP}"
-echo "borealis-flatpak-manager: done (${STAMP})"
+echo "borealis-flatpak-manager: installed ${installed} flatpak(s) (${STAMP})"

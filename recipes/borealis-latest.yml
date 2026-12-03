@@ -13,6 +13,7 @@ image-version: latest
 # you can include multiple instances of the same module
 modules:
   - from-file: features/system-files.yml
+  - from-file: features/branding.yml
   - from-file: features/application-rpms.yml
   - from-file: features/devops.yml
   - from-file: features/kde.yml

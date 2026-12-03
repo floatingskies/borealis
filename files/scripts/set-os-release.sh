@@ -11,8 +11,8 @@ set -euo pipefail
 # the base image, which keeps this file correct when the recipes move between
 # Fedora releases.
 #
-# Overridable via the environment: IMAGE_NAME, IMAGE_ID, IMAGE_HOSTNAME,
-# IMAGE_HOME_URL, IMAGE_DOCUMENTATION_URL, IMAGE_SUPPORT_URL,
+# Overridable via the environment: IMAGE_NAME, IMAGE_ID, IMAGE_LOGO,
+# IMAGE_HOSTNAME, IMAGE_HOME_URL, IMAGE_DOCUMENTATION_URL, IMAGE_SUPPORT_URL,
 # IMAGE_BUG_REPORT_URL, RELEASE_TYPE. OUT_OS_RELEASE and BASE_OS_RELEASE are
 # also overridable for testing / cross-compiling.
 
@@ -36,6 +36,8 @@ BASE_SUPPORT_END="$(get_kv SUPPORT_END)"
 
 IMAGE_NAME="${IMAGE_NAME:-Borealis}"
 IMAGE_ID="${IMAGE_ID:-borealis}"
+# The pixmap installed by the branding feature: /usr/share/pixmaps/<LOGO>.png.
+IMAGE_LOGO="${IMAGE_LOGO:-borealis-logo}"
 IMAGE_HOSTNAME="${IMAGE_HOSTNAME:-borealis}"
 
 RELEASE_TYPE="${RELEASE_TYPE:-stable}"
@@ -59,7 +61,7 @@ VERSION="$RELEASE_TYPE-$BASE_VERSION_ID.$(date -u +%Y%m%d).1"
     fi
     printf 'PRETTY_NAME="%s (Version: %s)"\n' "$IMAGE_NAME" "$VERSION"
     printf 'ANSI_COLOR="0;38;2;60;110;180"\n'
-    printf 'LOGO=fedora-logo-icon\n'
+    printf 'LOGO=%s\n' "$IMAGE_LOGO"
     printf 'CPE_NAME="cpe:/o:%s:%s:%s"\n' "$IMAGE_ID" "$IMAGE_ID" "$BASE_VERSION_ID"
     printf 'DEFAULT_HOSTNAME="%s"\n' "$IMAGE_HOSTNAME"
     printf 'HOME_URL="%s"\n' "$IMAGE_HOME_URL"

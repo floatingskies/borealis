@@ -39,7 +39,9 @@ jobs:
           registry_token: ${{ github.token }}
           pr_event_number: ${{ github.event.number }}
           maximize_build_space: true
-          rechunk: true
-          chunker: chunkah
-          chunkah_max_layers: 256
+          # Chunkah is a post-build step, and it requires podman as the build
+          # driver (bb-build bails out with the default docker driver).
+          build_opts: --build-driver podman
+          chunkah: true
+          max_layers: 256
           use_cache: true

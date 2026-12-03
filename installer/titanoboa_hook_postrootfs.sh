@@ -235,5 +235,3 @@ fi
 
 # Install Gparted
 dnf -yq install gparted
-
-###############################
