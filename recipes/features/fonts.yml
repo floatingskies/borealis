@@ -15,7 +15,9 @@ modules:
         - sil-andika-compact-fonts
         - cascadia-code-nf-fonts
         - cascadia-code-pl-fonts
-        - fontawesome-fonts
+        # fontawesome-fonts is only the source package since Fedora 39; the
+        # binary that carries the fonts is fontawesome-fonts-all.
+        - fontawesome-fonts-all
         - libreoffice-opensymbol-fonts
         - intel-one-mono-fonts
         - adwaita-fonts-all
