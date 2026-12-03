@@ -1,8 +1,11 @@
 # yaml-language-server: $schema=https://schema.blue-build.org/module-stage-list-v1.json
-# Borealis branding. The repo-root `borealis logo.png` is the master artwork;
-# the `files` module only reads from `files/`, so the build installs the sizes
-# rendered from it under files/branding/ (builds never resize or download
-# artwork). set-os-release.sh names the pixmap as the default `LOGO`.
+# Borealis branding. The repo-root `borealis logo.png` is the master artwork
+# and is installed byte-for-byte as the default pixmap. The `files` module only
+# reads from `files/`, so files/branding/ holds the copy the build ships, and
+# files/system/usr/share/pixmaps/ overrides the auroralogo-* files with the
+# same mark (via system-files.yml). Only the plymouth watermark is pre-rendered,
+# at the size the spinner theme draws. set-os-release.sh names the pixmap as the
+# default `LOGO`.
 modules:
   - type: files
     files:

@@ -44,11 +44,13 @@ so both images feel related. Steam comes from the negativo17 repo but never
 autostarts.
 
 The logo is the Borealis mark from `borealis logo.png` in the repo root. The
-build ships it (rendered to 512px) as `/usr/share/pixmaps/borealis-logo.png`,
+build ships the file itself as `/usr/share/pixmaps/borealis-logo.png` and over
+the `auroralogo-*` pixmaps, so nothing shows the Aurora logo anymore, and
 names it the default `LOGO` icon in `os-release` (so Settings → About uses
-it), and uses the plymouth splash watermark rendered from the same artwork, so
-boot, login and desktop all show one logo. The rendered sizes live in
-`files/branding/`, because the build never resizes artwork.
+it). The plymouth splash watermark is the only rendered copy: it is drawn at
+the size the spinner theme expects, since a native-size image would be giant
+there. The derived files live in `files/branding/`, because the build never
+resizes artwork.
 
 A few KDE tweaks make Plasma feel snappier on old hardware: KWin runs on the
 OpenGL core profile and animations run at half speed, while blur and shadows
