@@ -45,12 +45,14 @@ autostarts.
 
 The logo is the Borealis mark from `borealis logo.png` in the repo root. The
 build ships the file itself as `/usr/share/pixmaps/borealis-logo.png` and over
-the `auroralogo-*` pixmaps, so nothing shows the Aurora logo anymore, and
-names it the default `LOGO` icon in `os-release` (so Settings → About uses
-it). The plymouth splash watermark is the only rendered copy: it is drawn at
-the size the spinner theme expects, since a native-size image would be giant
-there. The derived files live in `files/branding/`, because the build never
-resizes artwork.
+the `auroralogo-*` and `fedora-*` pixmaps, so neither the Aurora nor the
+Fedora logo is left in the image, and names it the default `LOGO` icon in
+`os-release` (so Settings → About uses it). The plymouth spinner watermark
+is the only rendered copy: the theme draws it at its natural size, so it is
+fitted to the boot splash instead of covering the screen. On Fedora the
+theme's `watermark.png` points at the `fedora-gdm-logo` pixmap, which is why
+that pixmap matters for the splash as well. The derived files live in
+`files/branding/`, because the build never resizes artwork.
 
 A few KDE tweaks make Plasma feel snappier on old hardware: KWin runs on the
 OpenGL core profile and animations run at half speed, while blur and shadows
