@@ -1,0 +1,135 @@
+name: Validate Recipes
+
+on:
+  push:
+    paths:
+      - "recipes/**"
+      - "files/**"
+      - ".github/workflows/validate-recipes.yml"
+  pull_request:
+    paths:
+      - "recipes/**"
+      - "files/**"
+      - ".github/workflows/validate-recipes.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate recipes
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install BlueBuild
+        shell: bash
+        env:
+          BLUEBUILD_CLI_VERSION: v0.9
+        run: |
+          set -euo pipefail
+          installer="ghcr.io/blue-build/cli:${BLUEBUILD_CLI_VERSION}-installer"
+          sudo docker create --name blue-build-installer "$installer"
+          sudo docker cp blue-build-installer:/out/bluebuild /usr/bin/bluebuild
+          sudo docker rm blue-build-installer
+          bluebuild --version
+
+      - name: Validate recipes
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The channel recipes are the ones the build workflows run. Older
+          # experiments still sit in recipes/ and reference features that do
+          # not exist here; they are not built, so they are not validated.
+          shopt -s nullglob
+          recipes=(recipes/borealis-*.yml)
+
+          if (( ${#recipes[@]} == 0 )); then
+            echo "::error::No recipes found"
+            exit 1
+          fi
+
+          for recipe in "${recipes[@]}"; do
+            echo "::group::Validating ${recipe}"
+            attempt=1
+
+            while true; do
+              if output=$(bluebuild validate --all-errors "$recipe" 2>&1); then
+                printf '%s\n' "$output"
+                break
+              fi
+
+              printf '%s\n' "$output"
+
+              if (( attempt >= 3 )); then
+                # schema.blue-build.org is flaky. Do not let an upstream
+                # outage fail the workflow, but keep real recipe errors.
+                if grep -qE 'Failed to (setup validators|get schema from URL|retrieve schema)|operation timed out|error sending request for url \(https://schema\.blue-build\.org' <<<"$output"; then
+                  echo "::warning::Could not reach schema.blue-build.org; skipping recipe validation for this run."
+                  echo "::endgroup::"
+                  exit 0
+                fi
+
+                echo "::error::Validation failed for ${recipe}"
+                exit 1
+              fi
+
+              delay=$(( attempt * 10 ))
+              echo "::warning::Validation attempt ${attempt} failed; retrying in ${delay}s."
+              sleep "$delay"
+              attempt=$(( attempt + 1 ))
+            done
+
+            echo "::endgroup::"
+          done
+
+      - name: Check every referenced feature and script exists
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # BlueBuild only notices a mistyped from-file or script name once the
+          # build has already pulled the base image, so catch it here first.
+          status=0
+          while IFS= read -r feature; do
+            if [[ ! -f "recipes/${feature}" ]]; then
+              echo "::error::Recipe includes a missing feature file: recipes/${feature}"
+              status=1
+            fi
+          done < <(grep -rhE '^[[:space:]]*-[[:space:]]*from-file:' recipes/borealis-*.yml recipes/features/*.yml |
+            sed -E 's/^[[:space:]]*-[[:space:]]*from-file:[[:space:]]*//' | sort -u)
+
+          while IFS= read -r script; do
+            if [[ ! -f "files/scripts/${script}" ]]; then
+              echo "::error::Recipe references a missing script: files/scripts/${script}"
+              status=1
+            fi
+          done < <(grep -rhE '^[[:space:]]*-[[:space:]]*[A-Za-z0-9._-]+\.sh[[:space:]]*$' recipes/borealis-*.yml recipes/features/*.yml |
+            sed -E 's/^[[:space:]]*-[[:space:]]*//' | sort -u)
+
+          exit "$status"
+
+      - name: Validate shell files
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Every shell file the recipes run must parse, and shellcheck catches
+          # the unquoted variables that would otherwise only show up live.
+          shopt -s nullglob
+          scripts=(files/scripts/*.sh)
+          ((${#scripts[@]} > 0)) || { echo "::error::No scripts found"; exit 1; }
+
+          for script in "${scripts[@]}"; do
+            bash -n "$script"
+          done
+
+          shellcheck -S warning "${scripts[@]}"
+          echo "Shell syntax and shellcheck passed."

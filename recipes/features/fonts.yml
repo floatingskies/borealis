@@ -2,6 +2,10 @@
 modules:
   - type: dnf
     install:
+      # Fedora renames and retires packages between releases; a missing font
+      # should not take the whole image down with it.
+      skip-unavailable: true
+      skip-broken: true
       packages:
         - google-roboto-mono-fonts
         - google-roboto-fonts

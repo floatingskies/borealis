@@ -176,15 +176,18 @@ longer verify; the old public key stays readable in git history.
 
 ## How the repo is laid out
 
-The recipes folder holds the two channel files, `borealis-latest.yml` and
-`borealis-stable.yml`, and every feature is its own small file under
-`recipes/features/`. Static files live under `files/` and get copied verbatim
+The recipes folder holds the three channel files, `borealis-latest.yml`,
+`borealis-stable.yml` and `borealis-macbook.yml`, and every feature is its own
+small file under `recipes/features/`. `recipes/features/borealis.yml` is the one
+module list every channel builds from, so a feature can never reach one channel
+and miss the others. Static files live under `files/` and get copied verbatim
 into the image by the features that need them; shell scripts referenced by
 recipes sit in `files/scripts/`. `branding/` holds the artwork sources and
 `files/branding/` holds the sizes rendered from them that the branding feature
 installs, because builds never resize or download artwork. The installer folder
 is the titanoboa live ISO builder, and the GitHub workflows in
-`.github/workflows/` build the images, the ISOs, and publish the releases.
+`.github/workflows/` validate the recipes, build the images and the ISOs, and
+publish the releases.
 
 ## How the first-boot Flatpaks work
 
@@ -206,7 +209,8 @@ The rules I try to follow, so this stays a hobby project and not a job. You
 should use them too if you fork it.
 
 One feature is one file in `recipes/features/`, and adding a feature to the
-image is adding a single `- from-file` line to both recipes. Static files
+image is adding a single `- from-file` line to `recipes/features/borealis.yml`,
+so every channel gets it. Static files
 shipped by a feature live next to it under `files/`. Shell scripts referenced
 by recipes go in `files/scripts/` and are named there. Nothing in a build may
 need the network unless there really is no alternative (Steam is currently the

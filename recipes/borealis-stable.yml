@@ -13,21 +13,11 @@ image-version: stable
 # module configuration, executed in order
 # you can include multiple instances of the same module
 modules:
-  - from-file: features/system-files.yml
-  - from-file: features/branding.yml
-  - from-file: features/application-rpms.yml
-  - from-file: features/devops.yml
-  - from-file: features/kde.yml
-  - from-file: features/steam.yml
-  - from-file: features/flatpaks.yml
-  - from-file: features/fonts.yml
-  - from-file: features/wallpapers.yml
-  - from-file: features/aurora-overrides.yml
+  - from-file: features/borealis.yml
   - type: initramfs
+  # The channel is the only thing this recipe adds to the shared list.
   - type: script
     env:
       RELEASE_TYPE: stable
-      UBLUE_WALLPAPER: borealis-snow-forest.jpg
     scripts:
       - set-os-release.sh
-      - set-default-wallpaper.sh

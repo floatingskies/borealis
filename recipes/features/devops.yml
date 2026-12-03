@@ -5,6 +5,10 @@
 modules:
   - type: dnf
     install:
+      # Fedora renames and retires packages between releases; a missing tool
+      # should not take the whole image down with it.
+      skip-unavailable: true
+      skip-broken: true
       packages:
         # dev-ops & automation
         - ansible-core

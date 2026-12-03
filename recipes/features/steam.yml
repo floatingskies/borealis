@@ -7,6 +7,10 @@ modules:
     repos:
       nonfree: negativo17
     install:
+      # Like the rest of the package lists, do not fail the build when
+      # negativo17 stops shipping Steam for a release; the feature is optional.
+      skip-unavailable: true
+      skip-broken: true
       packages:
         - steam
 

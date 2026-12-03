@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://schema.blue-build.org/module-stage-list-v1.json
+# The one module list every Borealis channel builds from, the same way Cerasus
+# keeps features/cerasus.yml: stable, latest and macbook cannot drift apart,
+# and a new feature is a single line here instead of three.
+#
+# What stays in the recipes is only what genuinely differs: the base channel,
+# the RELEASE_TYPE that set-os-release.sh stamps into /usr/lib/os-release, and
+# the MacBook hardware feature that has to run before the initramfs.
+modules:
+  - from-file: features/system-files.yml
+  - from-file: features/branding.yml
+  - from-file: features/application-rpms.yml
+  - from-file: features/devops.yml
+  - from-file: features/kde.yml
+  - from-file: features/steam.yml
+  - from-file: features/flatpaks.yml
+  - from-file: features/fonts.yml
+  - from-file: features/wallpapers.yml
+  - from-file: features/aurora-overrides.yml
+  # Runs after system-files copied the artwork and before the initramfs and
+  # os-release steps the recipes add after this file.
+  - type: script
+    env:
+      UBLUE_WALLPAPER: borealis-snow-forest.jpg
+    scripts:
+      - set-default-wallpaper.sh
