@@ -34,6 +34,8 @@ jobs:
         recipe:
           # !! Add your recipes here
           - borealis-latest.yml
+          # the MacBook variant follows the latest channel, like Cerasus's does
+          - borealis-macbook.yml
     steps:
        # the build is fully handled by the reusable github action
       - name: Build Custom Image

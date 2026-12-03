@@ -92,6 +92,20 @@ into at most 256 layers before they are pushed, so an update only downloads the
 layers whose contents actually changed instead of the whole base diff.
 Rechunking needs podman, so the build workflows use it as the build driver.
 
+### MacBooks
+
+`ghcr.io/floatingskies/borealis:macbook` is the same image for the Intel
+MacBook Air (2012-2017), built from the same latest channel. The kernel
+already drives the fans, keyboard backlight, trackpad and audio; RPM Fusion
+supplies the Broadcom BCM4322/BCM4360 Wi-Fi card and the FaceTime HD camera,
+which `files/scripts/macbook-setup.sh` compiles into the image with akmods, so
+nothing is compiled on first boot. The same script loads `applesmc` and
+`bcm5974`, stops the codec from clicking when idle, and adds
+`i915.enable_psr=0` and `mem_sleep_default=deep` so the panel does not
+flicker and suspend works. It needs network access at build time, like Steam,
+because the RPM Fusion packages have to be fetched. The image is amd64 only;
+the 2018+ T2 models and Apple Silicon are not covered.
+
 ## Installing
 
 Install any Fedora Atomic edition first (Kinoite is the easiest match) and then

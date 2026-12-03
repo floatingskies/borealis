@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=https://schema.blue-build.org/module-stage-list-v1.json
+# MacBook Air (2012-2017) hardware support, ported from Cerasus. The kernel
+# already drives the fans, backlight, trackpad and audio; RPM Fusion supplies
+# the Broadcom Wi-Fi and FaceTime HD camera drivers, which macbook-setup.sh
+# compiles into the image with akmods so nothing is built on first boot.
+modules:
+  - type: script
+    scripts:
+      - macbook-setup.sh

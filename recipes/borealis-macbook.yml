@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=https://schema.blue-build.org/recipe-v1.json
+name: borealis-macbook
+# description will be included in the image's metadata
+description: >-
+  Borealis for the Intel MacBook Air (2012-2017), built on Aurora's latest
+  channel: the same KDE Plasma desktop, plus the Broadcom Wi-Fi and FaceTime HD
+  camera drivers from RPM Fusion and the panel and suspend settings those
+  machines need.
+alt-tags:
+  - macbook
+
+# the base image to build on top of (FROM) and the version tag to use
+base-image: ghcr.io/ublue-os/aurora-dx
+image-version: latest
+
+# MacBook Air hardware is Intel only, so there is nothing to build for arm64.
+platforms:
+  - linux/amd64
+
+# module configuration, executed in order
+# you can include multiple instances of the same module
+modules:
+  - from-file: features/system-files.yml
+  - from-file: features/branding.yml
+  - from-file: features/application-rpms.yml
+  - from-file: features/devops.yml
+  - from-file: features/kde.yml
+  - from-file: features/steam.yml
+  - from-file: features/flatpaks.yml
+  - from-file: features/fonts.yml
+  - from-file: features/wallpapers.yml
+  - from-file: features/aurora-overrides.yml
+  # akmod-wl is not part of Universal Blue's akmods collection, so the
+  # Broadcom modules are compiled here against the kernel the image ships.
+  - from-file: features/macbook.yml
+  - type: initramfs
+  - type: script
+    env:
+      RELEASE_TYPE: latest
+      UBLUE_WALLPAPER: borealis-snow-forest.jpg
+    scripts:
+      - set-os-release.sh
+      - set-default-wallpaper.sh
