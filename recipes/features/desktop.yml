@@ -1,11 +1,17 @@
 # yaml-language-server: $schema=https://schema.blue-build.org/module-stage-list-v1.json
-# The Plasma side of the desk: the login screen, the wallpaper picker entries
-# and the one-shot first-login wallpaper.
+# The Plasma side of the desk: the login screen, the wallpaper picker entries,
+# the one-shot first-login wallpaper, and the one boot-time repair the login
+# manager needs on a bootc image.
 #
-# This feature is one script because all three read the same artwork and must
-# agree on which file it is. configure-plasma.sh explains, step by step, why it
-# writes the login configuration the way it does; the short version is that it
-# never truncates a file the display manager package owns.
+# This feature is one script because the login screen and the wallpaper read the
+# same artwork and must agree on which file it is. configure-plasma.sh explains,
+# step by step, why it writes the login configuration the way it does; the short
+# version is that it never truncates a file the display manager package owns.
+#
+# greeter-shadow.sh is the other half of "the login screen works": Plasma Login
+# Manager's greeter is a static user in /usr/lib/passwd, bootc rebuilds
+# /etc/shadow from sysusers on every boot, and without an entry there the
+# greeter's systemd --user dies with status=224/PAM and the screen stays black.
 modules:
   - type: script
     env:
@@ -15,3 +21,14 @@ modules:
       UBLUE_WALLPAPER: borealis-snow-forest.jpg
     scripts:
       - configure-plasma.sh
+
+  # The unit is executed from the boot, not by the build, so it is not
+  # executable in the tree the files module copies.
+  - type: script
+    snippets:
+      - "chmod 755 /usr/libexec/borealis/greeter-shadow.sh"
+
+  - type: systemd
+    system:
+      enabled:
+        - borealis-greeter-shadow.service

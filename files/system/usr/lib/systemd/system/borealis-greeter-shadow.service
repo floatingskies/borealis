@@ -1,0 +1,18 @@
+[Unit]
+Description=Borealis - shadow entries for the Plasma greeter account
+Documentation=https://forge.fedoraproject.org/kde/tickets/issues/684
+# bootc-sysusers-shadow-sync.service rebuilds /etc/shadow and /etc/gshadow from
+# sysusers on every boot and drops the statically declared greeter account with
+# them, so this has to run after it and before anything tries to authenticate.
+After=bootc-sysusers-shadow-sync.service systemd-sysusers.service
+Before=display-manager.service
+ConditionPathIsReadWrite=/etc
+ConditionPathExists=/run/ostree-booted
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/borealis/greeter-shadow.sh
+
+[Install]
+WantedBy=multi-user.target

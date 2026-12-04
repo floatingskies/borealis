@@ -70,8 +70,13 @@ system-wide KDE default the image sets.
 
 The logo is the Borealis mark from `borealis logo.png` in the repo root, shipped
 as `/usr/share/pixmaps/borealis-logo.png` and named by `os-release` as the
-default `LOGO`, so Settings → About uses it. The plymouth spinner watermark is
-the only pre-rendered copy, at the size the theme draws.
+default `LOGO`, so Settings → About uses it. The plymouth spinner watermark is the only pre-rendered copy, at the size the
+theme draws, and `/etc/plymouth/plymouthd.conf` names that theme (`spinner`) as
+the boot splash. Fedora's own default is `bgrt`, which ships no artwork and
+simply draws whatever image the BIOS provides: on a machine whose firmware has
+none that is a black screen with the boot messages in grey and the throbber, and
+no Borealis logo. Naming the theme is what puts the watermark on the screen;
+the file was there, unused, until it did.
 
 ## The login screen (and why it used to be black)
 
@@ -94,6 +99,25 @@ change this image is not allowed to make again.
    on GPUs that cannot provide it, so the compositor refused to start. That is
    the black screen with a mouse cursor on it, including when `startplasma` was
    run from a TTY. The file now contains only `AllowTearing=true`.
+
+3. **The greeter account had no shadow entry.** This one is not a setting this
+   repo wrote: Plasma Login Manager runs its greeter as the static user
+   `plasmalogin`, declared in `/usr/lib/passwd` rather than created by
+   systemd-sysusers, and `bootc-sysusers-shadow-sync.service` rebuilds
+   `/etc/shadow` and `/etc/gshadow` from sysusers on every boot. With no entry
+   there, `pam_unix` cannot do account management for it
+   (`user@966.service: Main process exited, code=exited, status=224/PAM`), the
+   greeter's own `systemd --user` never starts, and the screen stays black —
+   with or without a greeter theme, which is why changing the theme never fixed
+   it. Fedora ships a workaround, but it runs once and leaves a stamp in `/etc`,
+   so on a machine that booted any other image before this one it is skipped
+   (`unmet condition check`) and never runs again. `greeter-shadow.sh` runs after
+   the sysusers sync and before the display manager, on every boot, and only
+   appends the missing `plasmalogin` line; it never rewrites or removes an entry,
+   so real passwords are untouched. `plasma-setup`, Aurora's first-run wizard,
+   has the same missing entry and is deliberately left alone: its autologin only
+   fails back to the greeter, and repairing it would start the out-of-box wizard
+   on a machine that already has a user.
 
 `validate-recipes.yml` fails the build if either pattern comes back.
 
