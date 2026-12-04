@@ -184,6 +184,7 @@ qrencode -o "$SECUREBOOT_DOC_URL_QR" "$SECUREBOOT_DOC_URL"
         ublue-os-media-automount.service \
         ublue-system-setup.service \
         ublue-flatpak-manager.service \
+        flatpak-preinstall.service \
         flatpak-add-fedora-repos.service \
         greenboot-set-rollback-trigger.service \
         greenboot-healthcheck.service \

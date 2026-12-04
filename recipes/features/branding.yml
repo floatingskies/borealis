@@ -1,13 +1,17 @@
 # yaml-language-server: $schema=https://schema.blue-build.org/module-stage-list-v1.json
-# Borealis branding. The repo-root `borealis logo.png` is the master artwork
-# and is installed byte-for-byte as the default pixmap. The `files` module only
-# reads from `files/`, so files/branding/ holds the copy the build ships, and
-# files/system/usr/share/pixmaps/ overrides the auroralogo-* and fedora-* files
-# with the same mark (via system-files.yml). Only the plymouth watermark is
-# pre-rendered, at the size the spinner theme draws; on Fedora the theme's
-# watermark.png points at the fedora-gdm-logo pixmap, so this copy is what the
-# spinner and the greeter share. set-os-release.sh names the pixmap as the
-# default `LOGO`.
+# Borealis branding, limited to the two things that are ours to brand:
+#
+#  * /usr/share/pixmaps/borealis-logo.png, the full-colour mark that
+#    set-os-release.sh names as the image's LOGO (Settings -> About).
+#  * the plymouth spinner watermark, which is the only pre-rendered copy of the
+#    artwork. builds never resize artwork, so files/branding/ holds the two
+#    sizes the build installs.
+#
+# The auroralogo-* and fedora-* pixmaps are *not* overwritten any more. They
+# are Aurora's branding surface and several of them are symbolic icons, so
+# putting a 1.7 MB full-colour logo on top of them produced large opaque
+# squares in the app menu and the task manager. Aurora keeps its own assets;
+# this image only adds the one file its own os-release points at.
 modules:
   - type: files
     files:

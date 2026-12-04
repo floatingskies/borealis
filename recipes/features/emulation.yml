@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=https://schema.blue-build.org/module-stage-list-v1.json
+# Retrogaming needs somewhere to put the games. EmulationStation-DE (the
+# RetroArch + emulator front-end installed as a default Flatpak) scans
+# ~/ROMs/<system>/, and this creates those folders for every new user through
+# /etc/skel, with the README shipped by system-files.yml.
+#
+# Only new accounts get the folders; existing accounts can create them by
+# running `mkdir -p ~/ROMs` with the same names. Nothing here downloads ROMs.
+modules:
+  - type: script
+    snippets:
+      - "mkdir -p /etc/skel/ROMs/arcade /etc/skel/ROMs/atari2600 /etc/skel/ROMs/dreamcast /etc/skel/ROMs/gb /etc/skel/ROMs/gba /etc/skel/ROMs/gbc /etc/skel/ROMs/genesis /etc/skel/ROMs/mame /etc/skel/ROMs/n64 /etc/skel/ROMs/nds /etc/skel/ROMs/nes /etc/skel/ROMs/ps2 /etc/skel/ROMs/psp /etc/skel/ROMs/psx /etc/skel/ROMs/saturn /etc/skel/ROMs/snes"

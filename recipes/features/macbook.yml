@@ -1,9 +1,26 @@
 # yaml-language-server: $schema=https://schema.blue-build.org/module-stage-list-v1.json
-# MacBook Air (2012-2017) hardware support, ported from Cerasus. The kernel
-# already drives the fans, backlight, trackpad and audio; RPM Fusion supplies
-# the Broadcom Wi-Fi and FaceTime HD camera drivers, which macbook-setup.sh
-# compiles into the image with akmods so nothing is built on first boot.
+# MacBook Air (2012-2017) hardware support. The kernel already drives the fans,
+# keyboard backlight, trackpad (applesmc, bcm5974) and audio.
+#
+# The Broadcom BCM4322/BCM4360 Wi-Fi card is the `wl` module, which is part of
+# Universal Blue's prebuilt akmods set, so it is installed the same way Bazzite
+# installs kernel modules: no local build, no dnf repositories to babysit.
+#
+# The FaceTime HD camera is not in that set, so macbook-setup.sh builds it
+# against the shipped kernel. Kargs go through the kargs module, which writes
+# the bootc kargs.d file instead of the script doing it by hand.
 modules:
+  - type: akmods
+    install:
+      - wl
+
   - type: script
     scripts:
       - macbook-setup.sh
+
+  # Panel self refresh flickers on the Haswell and Broadwell panels, and
+  # suspend only works reliably in the deep sleep state.
+  - type: kargs
+    kargs:
+      - i915.enable_psr=0
+      - mem_sleep_default=deep

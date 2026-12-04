@@ -1,0 +1,66 @@
+# yaml-language-server: $schema=https://schema.blue-build.org/module-stage-list-v1.json
+# The gaming layer: everything Bazzite's desktop edition puts in the image,
+# minus the parts that need Bazzite's own kernel or its Gaming Mode session.
+#
+# Packages come from Fedora and RPM Fusion, which Aurora already trusts, so
+# this image never depends on a fourth-party repo to boot. Steam is the RPM
+# Fusion build (not a Flatpak) so it can use the layered MangoHud, Gamemode and
+# Gamescope through the normal launch options.
+#
+# There is no Steam Gaming Mode here on purpose: a gamescope session needs
+# Bazzite's kernel and its session packages. Borealis boots to Plasma, with a
+# controller-friendly desktop, and that is the whole point of the variant.
+modules:
+  # Controller drivers come from Universal Blue's own prebuilt akmods, the same
+  # way Bazzite gets them: nothing is compiled at build time and the modules
+  # always match the kernel the base image ships.
+  #   xone     - Xbox One/Series controllers over the wireless dongle and USB
+  #   xpadneo  - Xbox One/Series controllers over Bluetooth
+  - type: akmods
+    install:
+      - xone
+      - xpadneo
+
+  - type: dnf
+    repos:
+      # RPM Fusion also supplies Steam itself. Enabling it here only makes the
+      # repo explicit; Universal Blue images already carry it.
+      nonfree: rpmfusion
+    install:
+      # A game launcher disappearing from the repos should not take the image
+      # down with it, so a missing package is skipped instead of failing.
+      skip-unavailable: true
+      skip-broken: true
+      packages:
+        # store, launcher, and the udev rules for modern controllers
+        - steam
+        - steam-devices
+        - lutris
+        # compositor, performance overlay, capture and frame limiting
+        - gamescope
+        - gamemode
+        - mangohud
+        - mangohud.i686
+        - goverlay
+        - vkBasalt
+        - obs-studio-plugin-vkcapture
+        # controllers: remap any pad or keyboard, and HDMI-CEC for the TV
+        - input-remapper
+        - libcec
+        # diagnostics: what the driver actually exposes
+        - vulkan-tools
+        # the 32-bit Vulkan stack Steam's Windows games render through
+        - mesa-vulkan-drivers.i686
+        - vulkan-loader.i686
+
+  # Autoload the per-device mappings users create in Input Remapper.
+  - type: systemd
+    system:
+      enabled:
+        - input-remapper.service
+
+  # A Steam login prompt in the middle of a desktop boot is not a desktop
+  # default, so the RPM's autostart entry is removed.
+  - type: script
+    scripts:
+      - disable-steam-autostart.sh

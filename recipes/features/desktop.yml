@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://schema.blue-build.org/module-stage-list-v1.json
+# The Plasma side of the desk: the login screen, the wallpaper picker entries
+# and the one-shot first-login wallpaper.
+#
+# This feature is one script because all three read the same artwork and must
+# agree on which file it is. configure-plasma.sh explains, step by step, why it
+# writes the login configuration the way it does; the short version is that it
+# never truncates a file the display manager package owns.
+modules:
+  - type: script
+    env:
+      # Single source of truth for the default wallpaper. The file lives in
+      # files/system/usr/share/backgrounds/Borealis/ (shipped by
+      # system-files.yml), and both the greeter and the first session use it.
+      UBLUE_WALLPAPER: borealis-snow-forest.jpg
+    scripts:
+      - configure-plasma.sh

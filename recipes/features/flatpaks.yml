@@ -1,23 +1,16 @@
 # yaml-language-server: $schema=https://schema.blue-build.org/module-stage-list-v1.json
-
-# Default Flatpaks, installed at first boot (Bluefin-style managed list, see
-# files/flatpaks/). The live ISO boots this same image, so the Flatpaks also
-# show up in the live session and on every installed system's first boot.
+# Default Flatpaks, declared the way flatpak itself wants them: keyfiles under
+# /usr/share/flatpak/preinstall.d/, read on first boot by
+# flatpak-preinstall.service. Aurora uses the same mechanism for Bazaar, so
+# there is no custom installer, no stamp file and no extra systemd unit here.
+#
+# The list is files/system/usr/share/flatpak/preinstall.d/borealis.preinstall.
+# Nothing is baked into the image or the ISO, the apps update normally, and a
+# user who uninstalls one is not given it back.
 modules:
-  - type: files
-    files:
-      - source: flatpaks/etc/flatpak/install
-        destination: /etc/flatpak/install
-      - source: flatpaks/usr/libexec/borealis-flatpak-manager.sh
-        destination: /usr/libexec/borealis-flatpak-manager.sh
-      - source: flatpaks/usr/libexec/borealis-flatpaks-notify.sh
-        destination: /usr/libexec/borealis-flatpaks-notify.sh
-      - source: flatpaks/etc/xdg/autostart/borealis-flatpaks-notify.desktop
-        destination: /etc/xdg/autostart/borealis-flatpaks-notify.desktop
-      - source: flatpaks/usr/lib/systemd/system/borealis-flatpak-manager.service
-        destination: /usr/lib/systemd/system/borealis-flatpak-manager.service
-
   - type: systemd
     system:
       enabled:
-        - borealis-flatpak-manager.service
+        # Already enabled upstream; repeating it here makes the dependency
+        # explicit, and a build fails loudly if upstream ever drops the unit.
+        - flatpak-preinstall.service

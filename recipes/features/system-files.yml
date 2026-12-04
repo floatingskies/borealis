@@ -1,12 +1,15 @@
 # yaml-language-server: $schema=https://schema.blue-build.org/module-stage-list-v1.json
+# Cosign policy, plus everything under files/system/ copied verbatim into the
+# image root: the Plasma defaults in /etc/xdg, the /etc/skel skeleton, the
+# Borealis wallpapers, the sound theme, the default Flatpaks and the helper
+# that applies the wallpaper on first login.
+#
+# Nothing here deletes or rewrites a file Aurora ships. Aurora owns its MOTD,
+# its shell greeting and its pixmaps; overriding them from this overlay was how
+# this image drifted away from upstream and broke on updates.
 modules:
   - type: signing
   - type: files
-    # Ship everything under files/system/ into the root of the image.
     files:
       - source: system
         destination: /
-  - type: script
-    # Replace Aurora's login banner with the lean Borealis fastfetch greeting.
-    scripts:
-      - disable-ublue-motd.sh

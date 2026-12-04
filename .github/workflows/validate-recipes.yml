@@ -45,11 +45,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # The channel recipes are the ones the build workflows run. Older
-          # experiments still sit in recipes/ and reference features that do
-          # not exist here; they are not built, so they are not validated.
+          # Every recipe in the repo is built by one of the workflows, so
+          # every recipe is validated: a recipe that cannot build must not sit
+          # here pointing at feature files that do not exist.
           shopt -s nullglob
-          recipes=(recipes/borealis-*.yml)
+          recipes=(recipes/*.yml)
 
           if (( ${#recipes[@]} == 0 )); then
             echo "::error::No recipes found"
@@ -103,7 +103,7 @@ jobs:
               echo "::error::Recipe includes a missing feature file: recipes/${feature}"
               status=1
             fi
-          done < <(grep -rhE '^[[:space:]]*-[[:space:]]*from-file:' recipes/borealis-*.yml recipes/features/*.yml |
+          done < <(grep -rhE '^[[:space:]]*-[[:space:]]*from-file:' recipes/*.yml recipes/features/*.yml |
             sed -E 's/^[[:space:]]*-[[:space:]]*from-file:[[:space:]]*//' | sort -u)
 
           while IFS= read -r script; do
@@ -111,10 +111,32 @@ jobs:
               echo "::error::Recipe references a missing script: files/scripts/${script}"
               status=1
             fi
-          done < <(grep -rhE '^[[:space:]]*-[[:space:]]*[A-Za-z0-9._-]+\.sh[[:space:]]*$' recipes/borealis-*.yml recipes/features/*.yml |
+          done < <(grep -rhE '^[[:space:]]*-[[:space:]]*[A-Za-z0-9._-]+\.sh[[:space:]]*$' recipes/*.yml recipes/features/*.yml |
             sed -E 's/^[[:space:]]*-[[:space:]]*//' | sort -u)
 
           exit "$status"
+
+      - name: Guard the login screen configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Truncating the display manager's packaged config is what turned the
+          # login screen into a black screen: Plasma Login Manager keeps its
+          # greeter theme and session in /etc/plasmalogin.conf, so replacing
+          # the file leaves the greeter with no theme and no way to log in.
+          # A drop-in under /etc/plasmalogin.conf.d/, or an append, is allowed.
+          if grep -rnE '(^|[^>])>[[:space:]]*/etc/(plasmalogin|sddm)\.conf([[:space:]]|$|\))' files/ recipes/; then
+            echo "::error::A script truncates a display manager config; use a drop-in or append to it instead"
+            exit 1
+          fi
+
+          # Forcing KWin's compositing backend is the other way this image
+          # produced a black screen; the file may only carry real preferences.
+          if grep -rnE '^(GLCore|OpenGLIsUnsafe)=' files/system/etc/xdg/kwinrc 2>/dev/null; then
+            echo "::error::files/system/etc/xdg/kwinrc forces the compositor backend; remove it"
+            exit 1
+          fi
 
       - name: Validate shell files
         shell: bash
@@ -123,8 +145,7 @@ jobs:
 
           # Every shell file the recipes run must parse, and shellcheck catches
           # the unquoted variables that would otherwise only show up live.
-          shopt -s nullglob
-          scripts=(files/scripts/*.sh)
+          mapfile -t scripts < <(find files -type f -name '*.sh' | sort)
           ((${#scripts[@]} > 0)) || { echo "::error::No scripts found"; exit 1; }
 
           for script in "${scripts[@]}"; do

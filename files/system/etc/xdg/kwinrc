@@ -1,0 +1,13 @@
+# Borealis: the one compositing default that matters for games.
+#
+# AllowTearing lets a fullscreen game present without waiting for vblank when
+# the game asks for it. It is a normal System Settings toggle ("Allow tearing
+# in fullscreen windows"), so anyone can turn it back off.
+#
+# Nothing else is set here on purpose. The previous version forced
+# GLCore=true and OpenGLIsUnsafe=false. That second key is KWin's *detected*
+# state, not a preference, so forcing it made KWin take the OpenGL path on GPUs
+# that cannot provide it and refuse to start the compositor: a black screen
+# with a mouse cursor over it, even when startplasma was run by hand.
+[Compositing]
+AllowTearing=true

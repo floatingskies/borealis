@@ -1,72 +1,55 @@
 #!/usr/bin/bash
 set -euo pipefail
 
-# MacBook Air (2012-2017) support on top of the regular Borealis image.
+# Intel MacBook Air (2012-2017) extras that Universal Blue's akmods do not
+# cover. The Broadcom Wi-Fi driver (wl) comes from the akmods module in
+# features/macbook.yml; this script handles the FaceTime HD camera and the two
+# module quirks the panel and the codec need.
 #
-# Already in the kernel and working out of the box: applesmc (fans, keyboard
-# backlight, sensors), bcm5974 (trackpad) and snd_hda_intel (speakers and the
-# headphone jack). What is missing is the Broadcom BCM4322/BCM4360 Wi-Fi card
-# and the FaceTime HD camera, which only live in RPM Fusion.
-#
-# Ported from Cerasus's macbook-setup.sh, which follows Aeropulse 7's
-# build_files/macbook.sh, adapted to a bootc based image: build the akmods for
-# the kernel that ships in the image, and make the modules load at boot.
+# The camera akmod is not part of ublue-os/akmods, so it is compiled here
+# against the kernel the image ships, with akmods doing the build as its own
+# user. Installing it with -tsflags=noscripts keeps the package's %post from
+# running akmodsbuild as root: akmodsbuild refuses to run as root and dnf5
+# treats the failed scriptlet as a failed transaction. The old version worked
+# around that by hiding OSTREE_VERSION from /etc/os-release for the duration of
+# the install; that hack is gone, the scriptlets are simply not run.
 
-FEDORA_VERSION="$(rpm -E %fedora)"
-# The modules are compiled against the headers of the kernel that ships in the
-# image, so the tooling has to be there before the akmods arrive.
+fedora_version="$(rpm -E %fedora)"
+
+# akmods needs the headers of the kernel that ships in the image.
 dnf install -y akmods kmodtool kernel-devel-matched
 
-# bootc images carry OSTREE_VERSION in /etc/os-release, which makes the akmod
-# %post build the module through akmodsbuild as root. akmodsbuild refuses to
-# run as root and dnf5 treats the failed scriptlet as a failed transaction
-# (RHBZ#2459819), so hide it for the install and put it back afterwards. On
-# rpm-ostree based images the line is not there and this is a no-op.
-OSTREE_VERSION_LINE="$(grep -m1 '^OSTREE_VERSION=' /etc/os-release || true)"
-if [[ -n "${OSTREE_VERSION_LINE}" ]]; then
-    sed -i '/^OSTREE_VERSION=/d' /etc/os-release
-fi
-
-# Universal Blue images usually carry RPM Fusion already; enable it only when
-# the driver cannot be found. This branch is defensive: Aurora ships the
-# codecs, so akmod-wl normally resolves without adding a repository.
-if ! dnf install -y akmod-wl; then
+if ! dnf install -y --setopt=tsflags=noscripts akmod-facetimehd; then
+    # Universal Blue images already carry RPM Fusion; adding it is only a
+    # fallback for a base that does not.
     dnf install -y \
-        "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-${FEDORA_VERSION}.noarch.rpm" \
-        "https://mirrors.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-${FEDORA_VERSION}.noarch.rpm"
-    dnf install -y akmod-wl
+        "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-${fedora_version}.noarch.rpm" \
+        "https://mirrors.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-${fedora_version}.noarch.rpm"
+    dnf install -y --setopt=tsflags=noscripts akmod-facetimehd ||
+        echo "warning: akmod-facetimehd is not available for Fedora ${fedora_version}; the camera is skipped"
 fi
 
-# RPM Fusion does not ship the camera akmod for every release, and its firmware
-# cannot be shipped either way, so a missing akmod must not fail the image.
-dnf install -y akmod-facetimehd ||
-    echo "warning: akmod-facetimehd is not available for Fedora ${FEDORA_VERSION}; the camera driver is skipped"
-
-if [[ -n "${OSTREE_VERSION_LINE}" ]]; then
-    printf '%s\n' "${OSTREE_VERSION_LINE}" >>/etc/os-release
+# A missing camera driver must not fail the image, so only build when the akmod
+# sources actually landed.
+if [[ -f /usr/src/akmods/facetimehd-kmod.spec ]]; then
+    mkdir -p /run/akmods
+    shopt -s nullglob
+    kernels=(/usr/lib/modules/*)
+    shopt -u nullglob
+    if (( ${#kernels[@]} == 0 )); then
+        echo "error: no kernel found under /usr/lib/modules" >&2
+        exit 1
+    fi
+    for kernel in "${kernels[@]}"; do
+        kernel_version="$(basename "$kernel")"
+        akmods --force --kernels "$kernel_version" --kmod facetimehd ||
+            echo "warning: could not build the FaceTime HD driver for ${kernel_version}"
+    done
+    rm -rf /run/akmods
 fi
-
-# akmods cannot build at boot in an immutable image, so compile the modules
-# for the shipped kernel now. akmods (unlike the %post scriptlet) drops to the
-# akmods user for the compile and installs the resulting kmod rpm.
-mkdir -p /run/akmods
-shopt -s nullglob
-kernels=(/usr/lib/modules/*)
-shopt -u nullglob
-if (( ${#kernels[@]} == 0 )); then
-    echo "error: no kernel found under /usr/lib/modules" >&2
-    exit 1
-fi
-for kernel in "${kernels[@]}"; do
-    kernel_version="$(basename "$kernel")"
-    akmods --force --kernels "$kernel_version" --kmod wl
-    akmods --force --kernels "$kernel_version" --kmod facetimehd ||
-        echo "warning: could not build the FaceTime HD camera driver for ${kernel_version}"
-done
-rm -rf /run/akmods
 
 # applesmc and bcm5974 drive the fans, the backlight and the trackpad; loading
-# them explicitly keeps the machine quiet and usable even when udev misses them.
+# them explicitly keeps the machine usable even when udev misses them.
 cat >/etc/modules-load.d/borealis-macbook.conf <<'EOF'
 applesmc
 bcm5974
@@ -77,12 +60,4 @@ cat >/etc/modprobe.d/borealis-macbook.conf <<'EOF'
 options snd_hda_intel power_save=0
 EOF
 
-# Panel self refresh flickers on the Haswell and Broadwell panels, and suspend
-# only works reliably in the deep sleep state. kargs.d is read by bootc images;
-# on rpm-ostree based images the same arguments have to be added once with
-# `rpm-ostree kargs --append=i915.enable_psr=0 --append=mem_sleep_default=deep`.
-mkdir -p /usr/lib/bootc/kargs.d
-cat >/usr/lib/bootc/kargs.d/70-macbook-air.toml <<'EOF'
-kargs = ["i915.enable_psr=0", "mem_sleep_default=deep"]
-EOF
-echo "macbook: Broadcom Wi-Fi and FaceTime HD drivers built for ${kernels[*]##*/}"
+echo "macbook: camera driver and module quirks applied"

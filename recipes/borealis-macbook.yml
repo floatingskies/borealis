@@ -3,9 +3,9 @@ name: borealis-macbook
 # description will be included in the image's metadata
 description: >-
   Borealis for the Intel MacBook Air (2012-2017), built on Aurora's latest
-  channel: the same KDE Plasma desktop, plus the Broadcom Wi-Fi and FaceTime HD
-  camera drivers from RPM Fusion and the panel and suspend settings those
-  machines need.
+  channel: the same Plasma desktop and the same gaming stack, plus the
+  Broadcom Wi-Fi and FaceTime HD camera drivers and the panel and suspend
+  settings those machines need.
 alt-tags:
   - macbook
 
@@ -21,8 +21,8 @@ platforms:
 # you can include multiple instances of the same module
 modules:
   - from-file: features/borealis.yml
-  # akmod-wl is not part of Universal Blue's akmods collection, so the
-  # Broadcom modules are compiled here against the kernel the image ships.
+  # Hardware support, installed before the initramfs is built so the modules
+  # are in it.
   - from-file: features/macbook.yml
   - type: initramfs
   # The channel is the only thing this recipe adds to the shared list.

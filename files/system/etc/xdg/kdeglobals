@@ -1,21 +1,11 @@
-# Borealis: default KDE Plasma font + animation settings (Intel One Mono
-# interface font, mirroring Floatfin's GNOME defaults). Read via the XDG config
-# cascade at login; per-user Settings changes still win.
-
-[General]
-font=Intel One Mono,12,-1,5,50,0,0,0,0,0,0,0,0,0,0,1
-fixed=Intel One Mono,12,-1,5,50,0,0,0,0,0,0,0,0,0,0,1
-smallestReadableFont=Intel One Mono,10,-1,5,50,0,0,0,0,0,0,0,0,0,0,1
-toolBarFont=Intel One Mono,12,-1,5,50,0,0,0,0,0,0,0,0,0,0,1
-menuFont=Intel One Mono,12,-1,5,50,0,0,0,0,0,0,0,0,0,0,1
-
-[KDE]
-# 0.5x animation duration: keeps the animations (they still look smooth) but
-# makes the UI feel snappier, especially on older hardware.
-AnimationDurationFactor=0.5
-
+# Borealis: the desktop sound theme (classic KDE "Borealis", 2004, by Ivica Ico
+# Bukvic). Ships in the image at /usr/share/sounds/Borealis/ and is resolved
+# through the freedesktop sound naming spec, so login, logout and notification
+# sounds all use it without anything being downloaded.
+#
+# This is deliberately the only system-wide KDE default the image sets. The
+# fonts and animation settings that used to live here overrode every user's own
+# preferences - including forcing a monospace interface font on the whole
+# desktop - so they are gone and Plasma's own defaults apply.
 [Sounds]
-# Classic KDE "Borealis" theme (2004, by Ivica Ico Bukvic): the login/logout
-# and system sounds many older Linux desktops used. Ships at
-# /usr/share/sounds/Borealis/, resolved via the freedesktop sound naming spec.
 Theme=Borealis

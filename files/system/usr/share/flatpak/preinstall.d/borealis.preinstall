@@ -1,0 +1,32 @@
+# Borealis default applications.
+#
+# Read on first boot by flatpak-preinstall.service, which is flatpak's own
+# declarative preinstall API: nothing is baked into the image or the live ISO,
+# the apps update normally afterwards, and a user who uninstalls one is not
+# given it back.
+#
+# One section per app, `Branch=stable` for Flathub. Comments must start with
+# '#' - the parser is GKeyFile, and a malformed line makes it drop the whole
+# file. Format:
+# https://docs.flatpak.org/en/latest/flatpak-command-reference.html#flatpak-preinstall
+
+# RetroArch: the front-end most emulator cores plug into.
+[Flatpak Preinstall org.libretro.RetroArch]
+Branch=stable
+
+# EmulationStation-DE: the controller-friendly library browser that launches
+# RetroArch and standalone emulators. It scans ~/ROMs/<system>/.
+[Flatpak Preinstall org.es_de.emulationstation-de]
+Branch=stable
+
+# Heroic: GOG and Epic libraries, for the non-Steam half of a collection.
+[Flatpak Preinstall com.heroicgameslauncher.hgl]
+Branch=stable
+
+# Flatseal and Warehouse: permissions and app management for everything else,
+# which matters more on an atomic system than on a traditional one.
+[Flatpak Preinstall com.github.tchx84.Flatseal]
+Branch=stable
+
+[Flatpak Preinstall io.github.flattool.Warehouse]
+Branch=stable
