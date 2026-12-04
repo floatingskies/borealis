@@ -1,23 +1,69 @@
 # yaml-language-server: $schema=https://schema.blue-build.org/module-stage-list-v1.json
-# Borealis branding, limited to the two things that are ours to brand:
+# Borealis branding: every slot where the image shows a distro mark gets the
+# Borealis artwork in place of Aurora's.
 #
-#  * /usr/share/pixmaps/borealis-logo.png, the full-colour mark that
-#    set-os-release.sh names as the image's LOGO (Settings -> About).
-#  * the plymouth spinner watermark, which is the only pre-rendered copy of the
-#    artwork. builds never resize artwork, so files/branding/ holds the two
-#    sizes the build installs.
+# The artwork is one file, files/branding/borealis-logo.png, and the build never
+# resizes it. Each slot therefore ships a copy pre-rendered at the size that
+# slot draws (files/branding/pixmaps/), and the scalable slots ship an SVG that
+# wraps that render as an embedded base64 PNG, which Qt renders and which keeps
+# the icon scalable as far as the raster allows.
 #
-# The auroralogo-* and fedora-* pixmaps are *not* overwritten any more. They
-# are Aurora's branding surface and several of them are symbolic icons, so
-# putting a 1.7 MB full-colour logo on top of them produced large opaque
-# squares in the app menu and the task manager. Aurora keeps its own assets;
-# this image only adds the one file its own os-release points at.
+# This overwrites Aurora's pixmaps, which an earlier version of this recipe
+# deliberately stopped doing. The bug then was different: one 1008x1048
+# full-colour PNG was copied onto *every* name in the set, symbolic icons
+# included, so the app menu and the task manager drew large opaque squares.
+# These copies are rendered per slot instead - a 256px mark for the 256px system
+# logo, a 92px one inside the 400x100 banner, 192px inside the SVG icons - so a
+# colour mark sits where a colour mark belongs.
+#
+# The auroralogo-*, distributor-logo and start-here names are one symlink chain;
+# the two files the chain ends at are patched here, which covers all of it. The
+# pride variants are real files and are patched too, so no Aurora logo is left
+# anywhere in the theme, but note that the Borealis mark is not a pride gradient.
 modules:
   - type: files
     files:
+      # The mark os-release names as the image's LOGO (Settings -> About).
       - source: branding/borealis-logo.png
         destination: /usr/share/pixmaps/borealis-logo.png
+      # The plymouth spinner watermark: the only pre-rendered copy of the
+      # artwork in the boot path, at the size the theme draws it.
       - source: branding/plymouth-watermark.png
         destination: /usr/share/plymouth/themes/spinner/watermark.png
       - source: branding/plymouth-watermark.png
         destination: /usr/share/plymouth/themes/spinner/kinoite-watermark.png
+      # Aurora's pixmaps, each at the canvas size and shape the file it
+      # replaces has, so nothing that reads them has to change.
+      - source: branding/pixmaps/aurora-banner.svg
+        destination: /usr/share/pixmaps/aurora-banner.svg
+      - source: branding/pixmaps/system-logo.png
+        destination: /usr/share/pixmaps/system-logo.png
+      - source: branding/pixmaps/system-logo-white.png
+        destination: /usr/share/pixmaps/system-logo-white.png
+      - source: branding/pixmaps/fedora-logo.png
+        destination: /usr/share/pixmaps/fedora-logo.png
+      - source: branding/pixmaps/fedora_logo_med.png
+        destination: /usr/share/pixmaps/fedora_logo_med.png
+      - source: branding/pixmaps/fedora-logo-small.png
+        destination: /usr/share/pixmaps/fedora-logo-small.png
+      - source: branding/pixmaps/fedora-logo-sprite.png
+        destination: /usr/share/pixmaps/fedora-logo-sprite.png
+      # The icon theme's distribution logo. start-here, distributor-logo-white
+      # and auroralogo-symbolic/-gradient are symlinks to these two files.
+      - source: branding/icons/distributor-logo.svg
+        destination: /usr/share/icons/hicolor/scalable/distributor-logo.svg
+      - source: branding/icons/distributor-logo-symbolic.svg
+        destination: /usr/share/icons/hicolor/scalable/places/distributor-logo-symbolic.svg
+      - source: branding/icons/auroralogo-white.svg
+        destination: /usr/share/icons/hicolor/scalable/places/auroralogo-white.svg
+      - source: branding/icons/auroralogo-circle-symbolic.svg
+        destination: /usr/share/icons/hicolor/scalable/places/auroralogo-circle-symbolic.svg
+      - source: branding/icons/auroralogo-pride.svg
+        destination: /usr/share/icons/hicolor/scalable/places/auroralogo-pride.svg
+      - source: branding/icons/auroralogo-pride-trans.svg
+        destination: /usr/share/icons/hicolor/scalable/places/auroralogo-pride-trans.svg
+      # The Plasma splash. Aurora's Splash.qml draws images/aurora_logo.svgz, so
+      # replacing that one asset is enough: no file Aurora owns is overridden
+      # and the theme keeps working when Aurora changes the QML.
+      - source: branding/plasma-splash-logo.svgz
+        destination: /usr/share/plasma/look-and-feel/dev.getaurora.aurora.desktop/contents/splash/images/aurora_logo.svgz

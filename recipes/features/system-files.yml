@@ -5,8 +5,10 @@
 # that applies the wallpaper on first login.
 #
 # Nothing here deletes or rewrites a file Aurora ships. Aurora owns its MOTD,
-# its shell greeting and its pixmaps; overriding them from this overlay was how
-# this image drifted away from upstream and broke on updates.
+# its shell greeting and its desktop defaults; overriding them from this overlay
+# was how this image drifted away from upstream and broke on updates. The
+# pixmaps and icons are the one exception, and they are branding.yml's job: a
+# logo is the one file set this image has to own to be a different distro.
 modules:
   - type: signing
   - type: files

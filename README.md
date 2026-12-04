@@ -70,13 +70,22 @@ system-wide KDE default the image sets.
 
 The logo is the Borealis mark from `borealis logo.png` in the repo root, shipped
 as `/usr/share/pixmaps/borealis-logo.png` and named by `os-release` as the
-default `LOGO`, so Settings → About uses it. The plymouth spinner watermark is the only pre-rendered copy, at the size the
-theme draws, and `/etc/plymouth/plymouthd.conf` names that theme (`spinner`) as
-the boot splash. Fedora's own default is `bgrt`, which ships no artwork and
-simply draws whatever image the BIOS provides: on a machine whose firmware has
-none that is a black screen with the boot messages in grey and the throbber, and
-no Borealis logo. Naming the theme is what puts the watermark on the screen;
-the file was there, unused, until it did.
+default `LOGO`, so Settings → About uses it. The same mark replaces the distro
+branding Aurora ships: its pixmaps (`system-logo`, the `fedora-logo` banners and
+`aurora-banner.svg`), the icon theme's distribution logo (`distributor-logo`,
+which `auroralogo-*` and `start-here` point at) and the logo in the Plasma
+startup splash. Builds never resize artwork, so every slot gets a copy rendered
+at the size it draws, or an SVG wrapping that render.
+
+The Plasma splash is patched by its asset, not by its code: Aurora's
+`Splash.qml` draws `contents/splash/images/aurora_logo.svgz`, so that one file
+is what this image replaces. The plymouth spinner watermark is pre-rendered at
+the size the theme draws, and `/etc/plymouth/plymouthd.conf` names that theme
+(`spinner`) as the boot splash. Fedora's own default is `bgrt`, which ships no
+artwork and simply draws whatever image the BIOS provides: on a machine whose
+firmware has none that is a black screen with the boot messages in grey and the
+throbber, and no Borealis logo. Naming the theme is what puts the watermark on
+the screen; the file was there, unused, until it did.
 
 ## The login screen (and why it used to be black)
 
@@ -259,7 +268,7 @@ channel and miss the others.
 | Feature | What it owns |
 | --- | --- |
 | `system-files.yml` | cosign policy and everything under `files/system/` |
-| `branding.yml` | the logo and the plymouth watermark |
+| `branding.yml` | the logo, Aurora's pixmaps and distro icons, the Plasma splash and the plymouth watermark |
 | `retro.yml` | the retrogaming host packages and controller tooling |
 | `desktop.yml` | the login screen, the default wallpaper and the boot wizard |
 | `flatpaks.yml` | first-boot Flatpaks (`preinstall.d`, flatpak's own API) |
@@ -269,10 +278,11 @@ channel and miss the others.
 Static files live under `files/` and get copied verbatim into the image by the
 `system-files` feature. Shell scripts referenced by recipes sit in
 `files/scripts/` (build time) or `files/system/usr/libexec/borealis/` (run time,
-in the session). `files/branding/` holds the sizes rendered from the artwork,
-because builds never resize or download artwork. The installer folder is the
-titanoboa live ISO builder, and the GitHub workflows validate the recipes, build
-the images and the ISOs, and publish the releases.
+in the session). `files/branding/` holds the sizes rendered from the artwork
+(`pixmaps/`, `icons/` and the splash), because builds never resize or download
+artwork. The installer folder is the titanoboa live ISO builder, and the GitHub
+workflows validate the recipes, build the images and the ISOs, and publish the
+releases.
 
 Every recipe in `recipes/` is a Borealis channel and every feature it includes
 exists. The floatfin and floatite recipes that used to live here referenced
