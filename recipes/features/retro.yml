@@ -12,17 +12,14 @@
 # The emulators themselves are Flatpaks (see emulation.yml and the preinstall
 # list), because that is how RetroArch, EmulationStation-DE and RetroDECK are
 # shipped and updated. This feature is what they talk to on the host.
+#
+# Controller kernel drivers are *not* layered here. Aurora DX already ships
+# Universal Blue's prebuilt akmods, so `kmod-xone` is in the base image, and a
+# second copy of the same package is a hard dnf conflict ("already installed"),
+# which is what a build with an akmods module here did: it failed before it ever
+# reached this list. Leaving the modules to the base also keeps them matched to
+# the kernel the base ships, which is the whole point of prebuilt akmods.
 modules:
-  # Controller drivers come from Universal Blue's own prebuilt akmods, the same
-  # way Bazzite gets them: nothing is compiled at build time and the modules
-  # always match the kernel the base image ships.
-  #   xone     - Xbox One/Series controllers over the wireless dongle and USB
-  #   xpadneo  - Xbox One/Series controllers over Bluetooth
-  - type: akmods
-    install:
-      - xone
-      - xpadneo
-
   - type: dnf
     install:
       # A package disappearing from the repos should not take the image down
@@ -38,13 +35,13 @@ modules:
         # remap any pad (or keyboard) per device, and autoload the mappings
         - input-remapper
         # the fallback for a pad with no layout of its own: it maps buttons to
-        # keys and axes, which is all a machine-learning-free emulator needs
+        # keys and axes, which is all an emulator needs
         - antimicrox
         # diagnostics: which button did the kernel actually see, and does this
         # machine have a Vulkan driver at all (retro-video-fallback.sh asks)
         - evtest
         - vulkan-tools
-        # HDMI-CEC, so the TV remote and the box turn each other on
+        # HDMI-CEC, so the TV remote and the box wake each other
         - libcec
 
   # Autoload the per-device mappings users create in Input Remapper.

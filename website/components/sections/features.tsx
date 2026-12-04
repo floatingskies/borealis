@@ -19,8 +19,8 @@ const features = [
   {
     icon: GamepadIcon,
     title: "Pads just work",
-    body: "xone for the Xbox wireless dongle and xpadneo for Bluetooth come from Universal Blue's prebuilt akmods, so they always match the shipped kernel. Generic USB gamepads get real udev rules, and Input Remapper is enabled for the ones that report no layout at all.",
-    detail: "xone · xpadneo · game-devices-udev · input-remapper · antimicrox",
+    body: "Aurora's base already carries Universal Blue's prebuilt controller akmods, so the Xbox wireless dongle driver is there and matched to the shipped kernel. Generic USB gamepads get real udev rules, Input Remapper is enabled for per-device mappings, and AntiMicroX covers pads that report no layout at all.",
+    detail: "kmod-xone · game-devices-udev · input-remapper · antimicrox",
   },
   {
     icon: MonitorIcon,

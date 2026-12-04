@@ -31,13 +31,17 @@ GOverlay, vkBasalt or Heroic. Modern PC gaming needs Bazzite's kernel, gaming
 session and handheld tooling; this image is for emulators, and Steam as a
 Flatpak is one `flatpak install` away for anyone who wants both.
 
-**Controller support.** The `xone` (Xbox wireless dongle, USB) and `xpadneo`
-(Bluetooth) kernel modules come from Universal Blue's prebuilt akmods, the same
-source Bazzite uses, so nothing is compiled at build time and the modules always
-match the shipped kernel. `game-devices-udev` brings the udev rules and uaccess
-tags that let a generic USB HID gamepad be read without root, `input-remapper` is
-enabled for per-device mappings, and `antimicrox` handles pads that report no
-layout at all.
+**Controller support.** Aurora DX already ships Universal Blue's prebuilt
+controller akmods, so `kmod-xone` (Xbox wireless dongle, USB) is in the base
+image and matched to the kernel the base ships. Borealis does not layer its own
+copy: a second `kmod-xone` is a hard dnf conflict (`already installed`), and
+upstream's current `kmod-xpadneo` requires an `xpadneo-kmod-common` version that
+its repo does not publish, so an akmods module here failed the build before it
+ever reached the package list. On the host side, `game-devices-udev` brings the
+udev rules and uaccess tags that let a generic USB HID gamepad be read without
+root, `input-remapper` is enabled for per-device mappings, and `antimicrox`
+handles pads that report no layout at all. Xbox pads over USB and Bluetooth also
+use Fedora's in-kernel `xpad` driver.
 
 **Retrogaming.** RetroArch, EmulationStation-DE, RetroDECK, Flatseal and
 Warehouse install on first boot through flatpak's own preinstall API — nothing
@@ -205,7 +209,7 @@ channel and miss the others.
 | --- | --- |
 | `system-files.yml` | cosign policy and everything under `files/system/` |
 | `branding.yml` | the logo and the plymouth watermark |
-| `retro.yml` | the retrogaming host packages and controller akmods |
+| `retro.yml` | the retrogaming host packages and controller tooling |
 | `desktop.yml` | the login screen and the default wallpaper |
 | `flatpaks.yml` | first-boot Flatpaks (`preinstall.d`, flatpak's own API) |
 | `emulation.yml` | the `~/ROMs` skeleton and the non-Vulkan fallback |
