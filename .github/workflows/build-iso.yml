@@ -175,6 +175,29 @@ jobs:
               '{iso: $iso, attestation_url: $url, build_date: $date}' > "${iso}.json"
           done
 
+      - name: Split ISO into Release Parts
+        id: split
+        shell: bash
+        env:
+          ISO_UPLOAD_DIR: ${{ steps.upload-directory.outputs.iso-upload-dir }}
+        run: |
+          set -euo pipefail
+          # GitHub rejects a release asset of 2 GiB or more ("size must be less
+          # than 2147483648") and a live ISO is bigger than that, so the release
+          # carries numbered parts instead of one file. The checksum and the
+          # cosign signature stay over the reassembled ISO;
+          # SHA256SUMS-parts covers the individual downloads.
+          release_dir="${GITHUB_WORKSPACE}/release-assets"
+          mkdir -p "$release_dir"
+          iso="$(find "$ISO_UPLOAD_DIR" -name '*.iso' -print -quit)"
+          split -b 1900M -d --numeric-suffixes=1 --suffix-length=2 \
+            "$iso" "${release_dir}/$(basename "$iso").part"
+          (cd "$release_dir" && sha256sum ./*.part[0-9][0-9] > SHA256SUMS-parts)
+          cp "$ISO_UPLOAD_DIR"/*-CHECKSUM "$ISO_UPLOAD_DIR"/*.sig "$ISO_UPLOAD_DIR"/*.json \
+            "$release_dir"/
+          echo "release-dir=${release_dir}" >> "$GITHUB_OUTPUT"
+          ls -lh "$release_dir"
+
       - name: Compose Release Notes
         shell: bash
         env:
@@ -215,7 +238,14 @@ jobs:
             echo
             echo "Boot it from a USB stick, try the desktop, and use **Install to Disk** (Anaconda) to put it on a disk. Anaconda offers to enroll the Universal Blue Secure Boot key along the way."
             echo
-            echo "Every asset is signed: \`${iso_name}.sig\` is the cosign signature over the ISO, \`${iso_name}-CHECKSUM\` is the sha256, and \`${iso_name}.json\` carries the build provenance attestation URL."
+            echo "GitHub caps a release asset at 2 GiB and this ISO is larger, so the download is in numbered parts. Reassemble it first, then check it:"
+            echo
+            echo '```'
+            echo "cat ${iso_name}.part* > ${iso_name}"
+            echo "sha256sum -c ${iso_name}-CHECKSUM"
+            echo '```'
+            echo
+            echo "Every asset is signed: \`${iso_name}.sig\` is the cosign signature over the reassembled ISO, \`${iso_name}-CHECKSUM\` is its sha256, \`SHA256SUMS-parts\` covers the parts themselves, and \`${iso_name}.json\` carries the build provenance attestation URL."
             echo
             echo '```'
             echo "cosign verify-blob \\"
@@ -242,10 +272,11 @@ jobs:
           fail_on_unmatched_files: true
           body_path: release-body.md
           files: |
-            ${{ steps.upload-directory.outputs.iso-upload-dir }}/*.iso
-            ${{ steps.upload-directory.outputs.iso-upload-dir }}/*-CHECKSUM
-            ${{ steps.upload-directory.outputs.iso-upload-dir }}/*.sig
-            ${{ steps.upload-directory.outputs.iso-upload-dir }}/*.json
+            ${{ steps.split.outputs.release-dir }}/*.part[0-9][0-9]
+            ${{ steps.split.outputs.release-dir }}/SHA256SUMS-parts
+            ${{ steps.split.outputs.release-dir }}/*-CHECKSUM
+            ${{ steps.split.outputs.release-dir }}/*.sig
+            ${{ steps.split.outputs.release-dir }}/*.json
 
       - name: Upload ISOs and Checksum to Job Artifacts
         uses: actions/upload-artifact@v4
