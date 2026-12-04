@@ -77,6 +77,14 @@ which `auroralogo-*` and `start-here` point at) and the logo in the Plasma
 startup splash. Builds never resize artwork, so every slot gets a copy rendered
 at the size it draws, or an SVG wrapping that render.
 
+Both Plasma look-and-feel packages are covered, not just the dark one: `Aurora
+Light` is a package of its own with its own splash vector, so it gets the same
+asset and boots with the Borealis mark too. The thumbnails the Global Theme
+picker draws come from `contents/previews/` in those packages - Aurora's own
+desktop screenshots - so the copies here are those screenshots with the Borealis
+mark where the app launcher sits in the panel, plus a splash thumbnail drawn
+from the Borealis splash.
+
 The Plasma splash is patched by its asset, not by its code: Aurora's
 `Splash.qml` draws `contents/splash/images/aurora_logo.svgz`, so that one file
 is what this image replaces. The plymouth spinner watermark is pre-rendered at
@@ -102,6 +110,12 @@ the Borealis mark as truecolour half-block ANSI art - two source pixels per
 character cell, 24-bit colour each. It is generated from
 `files/branding/borealis-logo.png` the way chafa would, at build time, so
 nothing has to render an image at login and no libchafa is needed at runtime.
+The image line next to it reads `borealis-dx:<tag>`: `/usr/libexec/borealis/image-info.sh`
+prints that, because `/usr/share/ublue-os/image-info.json` still says
+`aurora-dx` and `uupd` reads that same file to update the system, so it is not
+the place to rename anything. Aurora's own popularity counters (its weekly user
+and Bazaar install numbers) are not in this config either; they are numbers
+about Aurora, not about this image.
 
 **About this System says Borealis.** Aurora ships `/etc/xdg/kcm-about-distrorc`
 naming itself and with no version at all. `configure-about.sh` writes that file
@@ -343,7 +357,11 @@ rewritten, because propping them up would mean maintaining a second GNOME
 product line from this repo.
 
 `website/` is the Borealis site, built the way Aurora's own site is: Next.js
-(App Router), React, Tailwind CSS v4, exported statically. `cd website && bun
+(App Router), React, Tailwind CSS v4, exported statically. The design mixes the
+two sites it sits between: Aurora's palette and starfield in the hero, and
+Bazzite's shape language around it - a floating pill header, chunky rounded
+cards with an accent colour each, a framed desktop shot under the hero and a
+gradient call-to-action band above the FAQ. `cd website && bun
 install && bun run dev` gives you the dev server, and `bun run build` writes
 `out/`, which is plain HTML and can be served by any static host. Brand and
 wallpaper images there are downscaled copies of the artwork in `files/`.

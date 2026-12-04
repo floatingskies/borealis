@@ -27,11 +27,13 @@ modules:
       - configure-plasma.sh
 
   # The units run from the boot, not by the build, so the scripts are not
-  # executable in the tree the files module copies.
+  # executable in the tree the files module copies. image-info.sh runs from an
+  # interactive shell instead, and fastfetch refuses to start it otherwise.
   - type: script
     snippets:
       - "chmod 755 /usr/libexec/borealis/greeter-shadow.sh"
       - "chmod 755 /usr/libexec/borealis/plasma-setup-off.sh"
+      - "chmod 755 /usr/libexec/borealis/image-info.sh"
 
   - type: systemd
     system:

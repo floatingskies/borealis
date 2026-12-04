@@ -67,6 +67,29 @@ modules:
       # and the theme keeps working when Aurora changes the QML.
       - source: branding/plasma-splash-logo.svgz
         destination: /usr/share/plasma/look-and-feel/dev.getaurora.aurora.desktop/contents/splash/images/aurora_logo.svgz
+      # The light variant is a look-and-feel package of its own, with its own
+      # splash theme, and its aurora_logo.svgz is a small hand-drawn vector
+      # rather than a copy of the dark one: without this line "Aurora Light"
+      # still boots with Aurora's mark on the splash.
+      - source: branding/plasma-splash-logo.svgz
+        destination: /usr/share/plasma/look-and-feel/dev.getaurora.auroralight.desktop/contents/splash/images/aurora_logo.svgz
+      # The Global Theme picker draws preview.png as a theme's thumbnail and
+      # fullscreenpreview.jpg as the big one. Both are Aurora's own screenshots,
+      # and the app launcher in the panel corner of them is the Aurora mark, so
+      # these are the same screenshots with the Borealis mark in that slot - the
+      # wallpaper, the menus and the rest of Aurora's desktop are untouched.
+      # splash.png is the splash thumbnail, for both variants: the light package
+      # symlinks it to the dark one, so one file covers both.
+      - source: branding/previews/preview-dark.png
+        destination: /usr/share/plasma/look-and-feel/dev.getaurora.aurora.desktop/contents/previews/preview.png
+      - source: branding/previews/fullscreenpreview-dark.jpg
+        destination: /usr/share/plasma/look-and-feel/dev.getaurora.aurora.desktop/contents/previews/fullscreenpreview.jpg
+      - source: branding/previews/preview-light.png
+        destination: /usr/share/plasma/look-and-feel/dev.getaurora.auroralight.desktop/contents/previews/preview.png
+      - source: branding/previews/fullscreenpreview-light.jpg
+        destination: /usr/share/plasma/look-and-feel/dev.getaurora.auroralight.desktop/contents/previews/fullscreenpreview.jpg
+      - source: branding/previews/splash.png
+        destination: /usr/share/plasma/look-and-feel/dev.getaurora.aurora.desktop/contents/previews/splash.png
 
   # Settings -> About this System. Aurora ships /etc/xdg/kcm-about-distrorc
   # naming itself and with no version, and the version is the part that has to

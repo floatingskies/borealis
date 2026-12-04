@@ -1,4 +1,5 @@
 import { Hero } from "@/components/hero";
+import { Cta } from "@/components/sections/cta";
 import { Faq } from "@/components/sections/faq";
 import { Features } from "@/components/sections/features";
 import { Install } from "@/components/sections/install";
@@ -15,6 +16,7 @@ export default function Home() {
       <Install />
       <Wallpapers />
       <Limits />
+      <Cta />
       <Faq />
     </main>
   );

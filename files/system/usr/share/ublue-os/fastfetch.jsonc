@@ -15,16 +15,16 @@
       "type": "title",
       "key": "",
       "color": {
-        "user": "#b75761",
-        "at": "#a64c6a",
-        "host": "#4075bf"
+        "user": "#34d399",
+        "at": "#22d3ee",
+        "host": "#6d4aff"
       }
     },
     "break",
     {
       "type": "command",
       "key": "",
-      "text": "/usr/bin/ublue-image-info.sh",
+      "text": "/usr/libexec/borealis/image-info.sh",
       "keyColor": "#ad67d7"
     },
     {
@@ -47,23 +47,6 @@
       "text": "date -d$(ls -alct /var/log --time-style=full-iso|tail -1|awk '{print $6}') +'Forged on %b %d %G'",
       "shell": "/bin/bash",
       "keyColor": ""
-    },
-    "break",
-    {
-      "type": "command",
-      "key": "",
-      "keyColor": "#9b59b6",
-      "text": "cat /usr/share/ublue-os/fastfetch-user-count",
-      "shell": "/bin/bash",
-      "format": "Stargazers: {1} (weekly)"
-    },
-    {
-      "type": "command",
-      "key": "",
-      "keyColor": "#f66151",
-      "text": "cat /usr/share/ublue-os/bazaar-install-count",
-      "shell": "/bin/bash",
-      "format": "Bazaar Installs: {1} (weekly)"
     },
     "break",
     {
