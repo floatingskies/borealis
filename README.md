@@ -115,9 +115,8 @@ change this image is not allowed to make again.
    the sysusers sync and before the display manager, on every boot, and only
    appends the missing `plasmalogin` line; it never rewrites or removes an entry,
    so real passwords are untouched. `plasma-setup`, Aurora's first-run wizard,
-   has the same missing entry and is deliberately left alone: its autologin only
-   fails back to the greeter, and repairing it would start the out-of-box wizard
-   on a machine that already has a user.
+   has the same missing entry and is deliberately not given one: it is not a
+   login screen, and the next section stops it from taking the boot at all.
 
 `validate-recipes.yml` fails the build if either pattern comes back.
 
@@ -125,6 +124,34 @@ Both files come from the image, so rebasing to a build with this fix replaces
 them. Only a *local* copy you edited yourself would survive in `/etc`; if you
 made one, delete it (`/etc/xdg/kwinrc`, or a `[Greeter]` group you added to
 `/etc/plasmalogin.conf`) so the fixed version takes over.
+
+## The first-run wizard, and the greeter's login shell
+
+Aurora DX boots into KDE's Plasma Setup, the "Make Plasma yours" wizard, before
+the login manager, and it does that by autologging the static `plasma-setup`
+account into a Plasma session. That is right on a fresh install and wrong on a
+machine that already has a user: here the account has no shadow entry (see
+above), so every boot logs `Autologin failed!` and stops there, and with the
+account made loggable it would get through and put the wizard in front of you
+instead of your login screen.
+
+The wizard's own switch for this is the `/etc/plasma-setup-done` flag file,
+which it creates when you finish it and which makes `plasma-setup.service` skip
+itself. `plasma-setup-off.sh` creates that flag, and deletes the
+`99-plasma-setup.conf` autologin that bootutil left in
+`/etc/plasmalogin.conf.d/` (and in `/etc/sddm.conf.d/` on bases that still use
+SDDM), from `borealis-plasma-setup-off.service`, ordered before the wizard and
+the display manager. Plasma Setup stays installed and stays in the application
+menu; this only keeps it off the boot.
+
+The login manager also starts its session through a non-interactive login
+shell running as `xdm_t`, and ublue's `/etc/profile.d/brew.sh` called `brew` in
+every login shell. The Homebrew prefix lives under a user's home, so that call
+is an SELinux denial on every login (`AVC denied { execute } … name="brew" …`,
+with `scontext=…:xdm_t`). The copy this image ships is upstream's script with one
+condition in front of it: `$-` must contain `i`, so only an interactive shell,
+and never root, puts Homebrew on the PATH. `validate-recipes.yml` fails if that
+condition goes away.
 
 ## The image
 
@@ -234,7 +261,7 @@ channel and miss the others.
 | `system-files.yml` | cosign policy and everything under `files/system/` |
 | `branding.yml` | the logo and the plymouth watermark |
 | `retro.yml` | the retrogaming host packages and controller tooling |
-| `desktop.yml` | the login screen and the default wallpaper |
+| `desktop.yml` | the login screen, the default wallpaper and the boot wizard |
 | `flatpaks.yml` | first-boot Flatpaks (`preinstall.d`, flatpak's own API) |
 | `emulation.yml` | the `~/ROMs` skeleton and the non-Vulkan fallback |
 | `macbook.yml` | Intel MacBook Air hardware support |

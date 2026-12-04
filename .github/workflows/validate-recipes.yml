@@ -138,6 +138,14 @@ jobs:
             exit 1
           fi
 
+          # The login manager's session is a non-interactive login shell running
+          # as xdm_t, where calling brew is an SELinux denial. The profile script
+          # this image ships may only set Homebrew up interactively.
+          if ! grep -qF '$- == *i*' files/system/etc/profile.d/brew.sh; then
+            echo "::error::files/system/etc/profile.d/brew.sh lost its interactive-shell guard"
+            exit 1
+          fi
+
       - name: Validate shell files
         shell: bash
         run: |

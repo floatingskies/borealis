@@ -29,9 +29,8 @@ set -euo pipefail
 # unusable for an interactive login.
 #
 # `plasma-setup` (Aurora's first-run wizard) has the same missing entry and is
-# deliberately not fixed here: its autologin failing only costs an error line,
-# the login manager falls back to the greeter, and repairing it would start
-# Aurora's out-of-box wizard on machines that already have a user.
+# deliberately not given one: it is not a login screen, and the wizard is turned
+# off the boot entirely by plasma-setup-off.sh rather than made loggable.
 
 add_missing() {
     local file="$1" user="$2" entry="$3"

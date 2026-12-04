@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://schema.blue-build.org/module-stage-list-v1.json
 # The Plasma side of the desk: the login screen, the wallpaper picker entries,
-# the one-shot first-login wallpaper, and the one boot-time repair the login
+# the one-shot first-login wallpaper, and the two boot-time repairs the login
 # manager needs on a bootc image.
 #
 # This feature is one script because the login screen and the wallpaper read the
@@ -12,6 +12,10 @@
 # Manager's greeter is a static user in /usr/lib/passwd, bootc rebuilds
 # /etc/shadow from sysusers on every boot, and without an entry there the
 # greeter's systemd --user dies with status=224/PAM and the screen stays black.
+# plasma-setup-off.sh is the other side of it: Aurora autologins its first-run
+# wizard into that same static-user territory on every boot, which on a machine
+# that already has a user is a failed autologin at best and the out-of-box
+# wizard in front of the login screen at worst.
 modules:
   - type: script
     env:
@@ -22,13 +26,15 @@ modules:
     scripts:
       - configure-plasma.sh
 
-  # The unit is executed from the boot, not by the build, so it is not
+  # The units run from the boot, not by the build, so the scripts are not
   # executable in the tree the files module copies.
   - type: script
     snippets:
       - "chmod 755 /usr/libexec/borealis/greeter-shadow.sh"
+      - "chmod 755 /usr/libexec/borealis/plasma-setup-off.sh"
 
   - type: systemd
     system:
       enabled:
         - borealis-greeter-shadow.service
+        - borealis-plasma-setup-off.service

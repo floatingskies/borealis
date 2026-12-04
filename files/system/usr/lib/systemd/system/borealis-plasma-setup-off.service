@@ -1,0 +1,18 @@
+[Unit]
+Description=Borealis - keep Plasma Setup, the first-run wizard, off the boot
+Documentation=https://invent.kde.org/plasma/plasma-setup
+# plasma-setup.service autologins the wizard before the login manager until its
+# flag file exists, so the flag has to be written first, and the autologin
+# config it wrote on an earlier boot has to be gone before the display manager
+# reads it.
+Before=plasma-setup.service display-manager.service
+ConditionPathIsReadWrite=/etc
+ConditionPathExists=/run/ostree-booted
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/borealis/plasma-setup-off.sh
+
+[Install]
+WantedBy=multi-user.target
