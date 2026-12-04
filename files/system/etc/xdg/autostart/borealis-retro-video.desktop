@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Borealis retro video fallback
+Comment=Point RetroArch at OpenGL on a machine without a Vulkan driver, then never again
+Exec=/usr/libexec/borealis/retro-video-fallback.sh
+X-KDE-autostart-phase=2
+OnlyShowIn=KDE;
+NoDisplay=true

@@ -3,7 +3,7 @@ name: borealis-macbook
 # description will be included in the image's metadata
 description: >-
   Borealis for the Intel MacBook Air (2012-2017), built on Aurora's latest
-  channel: the same Plasma desktop and the same gaming stack, plus the
+  channel: the same Plasma desktop and the same retrogaming stack, plus the
   Broadcom Wi-Fi and FaceTime HD camera drivers and the panel and suspend
   settings those machines need.
 alt-tags:

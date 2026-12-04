@@ -1,0 +1,54 @@
+# yaml-language-server: $schema=https://schema.blue-build.org/module-stage-list-v1.json
+# The retrogaming layer: the host-side pieces the emulators need, and the
+# controller support that makes a couch machine a couch machine.
+#
+# There is deliberately no Steam, no Lutris, no Gamescope, no MangoHud and no
+# Gamemode here. Borealis is a retrogaming desk, not a second Bazzite: modern
+# PC games want a gaming session, a Windows translation layer and a kernel to
+# match, and Bazzite already does that better than an overlay on Aurora can.
+# What an emulator front-end actually needs is a pad that shows up, a TV that
+# turns on with the machine, and a machine that boots to a desktop.
+#
+# The emulators themselves are Flatpaks (see emulation.yml and the preinstall
+# list), because that is how RetroArch, EmulationStation-DE and RetroDECK are
+# shipped and updated. This feature is what they talk to on the host.
+modules:
+  # Controller drivers come from Universal Blue's own prebuilt akmods, the same
+  # way Bazzite gets them: nothing is compiled at build time and the modules
+  # always match the kernel the base image ships.
+  #   xone     - Xbox One/Series controllers over the wireless dongle and USB
+  #   xpadneo  - Xbox One/Series controllers over Bluetooth
+  - type: akmods
+    install:
+      - xone
+      - xpadneo
+
+  - type: dnf
+    install:
+      # A package disappearing from the repos should not take the image down
+      # with it, so a missing package is skipped instead of failing.
+      skip-unavailable: true
+      skip-broken: true
+      packages:
+        # udev rules and uaccess tags for a long list of pads, including the
+        # generic USB HID gamepads that report nothing but a vendor and product
+        # id. Aurora ships this; installing it here makes the dependency
+        # explicit rather than inherited.
+        - game-devices-udev
+        # remap any pad (or keyboard) per device, and autoload the mappings
+        - input-remapper
+        # the fallback for a pad with no layout of its own: it maps buttons to
+        # keys and axes, which is all a machine-learning-free emulator needs
+        - antimicrox
+        # diagnostics: which button did the kernel actually see, and does this
+        # machine have a Vulkan driver at all (retro-video-fallback.sh asks)
+        - evtest
+        - vulkan-tools
+        # HDMI-CEC, so the TV remote and the box turn each other on
+        - libcec
+
+  # Autoload the per-device mappings users create in Input Remapper.
+  - type: systemd
+    system:
+      enabled:
+        - input-remapper.service

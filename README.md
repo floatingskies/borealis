@@ -9,34 +9,47 @@ image from [Universal Blue](https://universal-blue.org) — rebuilt as a
 
 Bazzite's approach is: take Fedora Atomic, put the gaming stack in the image
 instead of in a tutorial, and let the desktop be a normal desktop. Borealis does
-that on Aurora's base. Steam, Lutris, MangoHud, Gamescope, Gamemode and the
-RetroArch/EmulationStation front-ends are already there, controllers work, and
-everything above them is plain Plasma 6 with Aurora's own maintenance, ujust
-recipes, Secure Boot chain and update/rollback story.
+that on Aurora's base, aimed at retrogaming rather than at modern PC games: the
+emulators arrive on first boot, controllers work, and everything above them is
+plain Plasma 6 with Aurora's own maintenance, ujust recipes, Secure Boot chain
+and update/rollback story.
 
 It is a thin overlay on purpose. The rule for anything in this repo is: **if
 Aurora already does it, or owns the file, Borealis does not touch it.**
 
 ## What is baked in
 
-**The gaming stack.** Steam and Lutris as RPMs from RPM Fusion (so they can see
-the layered MangoHud, Gamemode and Gamescope), plus `gamescope`, `gamemode`,
-`mangohud` (64- and 32-bit), `goverlay`, `vkBasalt`,
-`obs-studio-plugin-vkcapture`, `input-remapper`, HDMI-CEC and the 32-bit Vulkan
-stack Steam's Windows games render through. Every package list uses
-`skip-unavailable`, so a package that Fedora retires cannot fail a build.
+**The retrogaming host layer.** The emulators are Flatpaks (see below), so the
+image itself carries what they talk to on the host: `libcec` for HDMI-CEC,
+`game-devices-udev` for pad permissions, `input-remapper` and `antimicrox` for
+the pads that need mapping, and `evtest`/`vulkan-tools` for working out what the
+machine actually has. Every package list uses `skip-unavailable`, so a package
+that Fedora retires cannot fail a build.
+
+**There is no Steam here.** No Steam, Lutris, Gamescope, MangoHud, Gamemode,
+GOverlay, vkBasalt or Heroic. Modern PC gaming needs Bazzite's kernel, gaming
+session and handheld tooling; this image is for emulators, and Steam as a
+Flatpak is one `flatpak install` away for anyone who wants both.
 
 **Controller support.** The `xone` (Xbox wireless dongle, USB) and `xpadneo`
 (Bluetooth) kernel modules come from Universal Blue's prebuilt akmods, the same
 source Bazzite uses, so nothing is compiled at build time and the modules always
-match the shipped kernel. `steam-devices` adds the udev rules for DualSense and
-Switch Pro pads, and Input Remapper is enabled for per-device mappings.
+match the shipped kernel. `game-devices-udev` brings the udev rules and uaccess
+tags that let a generic USB HID gamepad be read without root, `input-remapper` is
+enabled for per-device mappings, and `antimicrox` handles pads that report no
+layout at all.
 
-**Retrogaming.** RetroArch, EmulationStation-DE, Heroic, Flatseal and Warehouse
-install on first boot through flatpak's own preinstall API — nothing is baked
-into the image or the ISO, and the apps update normally afterwards. New users
-get a `~/ROMs/<system>` skeleton that EmulationStation-DE scans, with a README
-explaining the layout. No ROMs are shipped or downloaded.
+**Retrogaming.** RetroArch, EmulationStation-DE, RetroDECK, Flatseal and
+Warehouse install on first boot through flatpak's own preinstall API — nothing
+is baked into the image or the ISO, and the apps update normally afterwards. New
+users get a `~/ROMs/<system>` skeleton that all three front-ends scan, with a
+README explaining the layout. No ROMs are shipped or downloaded.
+
+**Machines without Vulkan.** RetroDECK needs Vulkan by design; RetroArch does
+not. If the machine has no Vulkan ICD at all, `retro-video-fallback.sh` rewrites
+`video_driver` to `gl` in that user's RetroArch config once, on first login, and
+touches nothing else — the same "detect, adjust once, never force" rule the
+login screen follows.
 
 **The desktop.** Plasma 6 with one compositing default that matters —
 `AllowTearing=true`, the same toggle as System Settings → Display & Monitor →
@@ -96,10 +109,16 @@ Aurora's latest stream and is rebuilt daily. Both are rechunked with
 are pushed, so an update downloads only the layers that changed. Rechunking
 needs podman, so the build workflows use it as the build driver.
 
+There is no arm64 image, and that is a property of the base rather than an
+omission: Aurora DX is published for x86_64 only, so there is no ARM base to
+overlay, and an ARM build would have to start from a different (GNOME or stock
+Kinoite) base and would no longer be this image. Raspberry Pi boards, Apple
+Silicon, ARM laptops and ARM handhelds cannot run Borealis.
+
 ### MacBooks
 
 `ghcr.io/floatingskies/borealis:macbook` is the same image for the Intel MacBook
-Air (2012-2017): the gaming stack, plus the Broadcom BCM4322/BCM4360 Wi-Fi
+Air (2012-2017): the retrogaming stack, plus the Broadcom BCM4322/BCM4360 Wi-Fi
 driver (`wl`, from Universal Blue's akmods), the FaceTime HD camera built
 against the shipped kernel, and `i915.enable_psr=0` /
 `mem_sleep_default=deep` through the `kargs` module so the panel does not
@@ -186,10 +205,10 @@ channel and miss the others.
 | --- | --- |
 | `system-files.yml` | cosign policy and everything under `files/system/` |
 | `branding.yml` | the logo and the plymouth watermark |
-| `gaming.yml` | Steam and the gaming package list, controller akmods |
+| `retro.yml` | the retrogaming host packages and controller akmods |
 | `desktop.yml` | the login screen and the default wallpaper |
 | `flatpaks.yml` | first-boot Flatpaks (`preinstall.d`, flatpak's own API) |
-| `emulation.yml` | the `~/ROMs` skeleton for new users |
+| `emulation.yml` | the `~/ROMs` skeleton and the non-Vulkan fallback |
 | `macbook.yml` | Intel MacBook Air hardware support |
 
 Static files live under `files/` and get copied verbatim into the image by the
@@ -204,9 +223,20 @@ Every recipe in `recipes/` is a Borealis channel and every feature it includes
 exists. The floatfin and floatite recipes that used to live here referenced
 feature files that had already been deleted; they were removed instead of
 rewritten, because propping them up would mean maintaining a second GNOME
-product line from this repo. `website/` is the static site for the separate
-[Floatfin](https://github.com/floatingskies/floatfin) project and is not built,
-validated or deployed by any workflow here.
+product line from this repo.
+
+`website/` is the Borealis site, built the way Aurora's own site is: Next.js
+(App Router), React, Tailwind CSS v4, exported statically. `cd website && bun
+install && bun run dev` gives you the dev server, and `bun run build` writes
+`out/`, which is plain HTML and can be served by any static host. Brand and
+wallpaper images there are downscaled copies of the artwork in `files/`.
+
+`deploy-website.yml` publishes `website/out` to GitHub Pages on every push to
+`main` that touches the site. A project site is served from `/<repository>`, and
+a static export cannot discover that at runtime, so the workflow passes it as
+`NEXT_PUBLIC_BASE_PATH` and every asset URL goes through `website/lib/asset.ts`.
+Set the repository's Pages source to **GitHub Actions** once; the site then
+lands at `https://floatingskies.github.io/borealis/`.
 
 ## First-boot Flatpaks
 

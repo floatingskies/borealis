@@ -10,7 +10,8 @@
 # file. Format:
 # https://docs.flatpak.org/en/latest/flatpak-command-reference.html#flatpak-preinstall
 
-# RetroArch: the front-end most emulator cores plug into.
+# RetroArch: the front-end most emulator cores plug into, and the one the
+# RetroDECK and EmulationStation-DE setups both end up launching.
 [Flatpak Preinstall org.libretro.RetroArch]
 Branch=stable
 
@@ -19,8 +20,11 @@ Branch=stable
 [Flatpak Preinstall org.es_de.emulationstation-de]
 Branch=stable
 
-# Heroic: GOG and Epic libraries, for the non-Steam half of a collection.
-[Flatpak Preinstall com.heroicgameslauncher.hgl]
+# RetroDECK: the whole curated retro setup (RetroArch, standalone emulators,
+# its own front-end, per-system configs) in one sandbox, for people who would
+# rather not assemble a collection of cores by hand. Its own front-end and its
+# tools live inside the app; ~/ROMs is still where the games go.
+[Flatpak Preinstall net.retrodeck.retrodeck]
 Branch=stable
 
 # Flatseal and Warehouse: permissions and app management for everything else,

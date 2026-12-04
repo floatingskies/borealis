@@ -17,7 +17,7 @@
 modules:
   - from-file: features/system-files.yml
   - from-file: features/branding.yml
-  - from-file: features/gaming.yml
+  - from-file: features/retro.yml
   - from-file: features/desktop.yml
   - from-file: features/flatpaks.yml
   - from-file: features/emulation.yml

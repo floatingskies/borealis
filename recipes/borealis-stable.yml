@@ -2,11 +2,11 @@
 name: borealis
 # description will be included in the image's metadata
 description: >-
-  Borealis - Aurora DX (KDE Plasma 6) rebuilt in the spirit of Bazzite for
-  retrogaming and everyday desktop use: Steam, Lutris, RetroArch, MangoHud,
-  Gamescope and Gamemode are part of the image, controllers work out of the
-  box, and the desktop it drops you into is plain Plasma rather than a pile of
-  overrides. This bootable container follows Aurora's stable image channel.
+  Borealis - Aurora DX (KDE Plasma 6) rebuilt for retrogaming and everyday
+  desktop use: RetroArch, EmulationStation-DE and RetroDECK are part of the
+  image, Xbox and generic USB controllers work out of the box, and the desktop
+  it drops you into is plain Plasma rather than a pile of overrides. This
+  bootable container follows Aurora's stable image channel.
 alt-tags:
   - stable
   - stable-weekly
