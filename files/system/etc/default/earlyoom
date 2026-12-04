@@ -1,0 +1,11 @@
+# Keep the desktop alive when memory runs out.
+#
+# 5% free memory and 5% free swap are the thresholds. The session processes a
+# user would rather not lose are excluded; the kernel OOM killer has no such
+# preference and often takes the compositor with it, which looks like a crash
+# rather than a slow machine.
+#
+# earlyoom is the only userspace killer in this image: systemd-oomd is masked by
+# features/low-end.yml, because two killers racing over the same 5% margin is
+# how a session dies twice.
+EARLYOOM_ARGS="-r 60 -m 5 -s 5 --avoid '(^|/)(systemd|plasmashell|kwin_wayland|kwin_x11|ksmserver|ksplashqml|Xorg|sddm|plasmalogin|dbus-daemon|pipewire|wireplumber|systemd-oomd)$' --prefer '(^|/)(firefox|chrome|chromium|electron|java|python3|steam|retroarch|dolphin-emu|ppsspp|duckstation|pcsx2|rpcs3)$'"

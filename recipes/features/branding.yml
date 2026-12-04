@@ -67,3 +67,11 @@ modules:
       # and the theme keeps working when Aurora changes the QML.
       - source: branding/plasma-splash-logo.svgz
         destination: /usr/share/plasma/look-and-feel/dev.getaurora.aurora.desktop/contents/splash/images/aurora_logo.svgz
+
+  # Settings -> About this System. Aurora ships /etc/xdg/kcm-about-distrorc
+  # naming itself and with no version, and the version is the part that has to
+  # come from the image: this recipe follows Aurora's latest channel, so the same
+  # file is written on any base and the number follows VERSION_ID.
+  - type: script
+    scripts:
+      - configure-about.sh

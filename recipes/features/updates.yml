@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://schema.blue-build.org/module-stage-list-v1.json
+# How this image updates itself, and one broken piece of the default.
+#
+# uupd runs the distro, Flatpak and brew updates and reports them as one result.
+# Its brew module decides which user to run brew as by looking at the owner of
+# the Homebrew prefix (/home/linuxbrew/.linuxbrew), not at who owns the Cellar.
+# On an image where the prefix was extracted by brew-setup.service those are the
+# same account and nothing happens; on a machine whose brew was installed or
+# repaired by hand they are not, and every update ends with
+#
+#   Error: /home/linuxbrew/.linuxbrew/Cellar is not writable
+#   ...
+#   1 update module(s) failed: Brew Update
+#
+# and uupd exits 1, which is the "Some System Updates Failed" notification.
+#
+# The fix is to stop asking uupd to update brew at all and to use the
+# brew-update timer that ships in the image for exactly this. That unit runs as
+# the desktop user (uid 1000, the account brew-setup.service hands the prefix
+# to) rather than as the prefix owner, so it writes where brew expects to write.
+# /etc/uupd/config.json, shipped by features/system-files.yml, carries the
+# modules.brew.disable flag; this file only turns the timer on.
+#
+# System and Flatpak updates stay with uupd: they are not affected, and uupd is
+# what the desktop's update notifier talks to.
+modules:
+  - type: systemd
+    system:
+      enabled:
+        - brew-update.timer

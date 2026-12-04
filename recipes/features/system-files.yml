@@ -2,13 +2,25 @@
 # Cosign policy, plus everything under files/system/ copied verbatim into the
 # image root: the Plasma defaults in /etc/xdg, the /etc/skel skeleton, the
 # Borealis wallpapers, the sound theme, the default Flatpaks and the helper
-# that applies the wallpaper on first login.
+# that applies the wallpaper on first login. The tweaks this image is built on
+# live here too - zram, earlyoom, the sysctl and journald caps, the module
+# blacklist and the uupd config - and features/low-end.yml and
+# features/updates.yml are what turn them on.
 #
-# Nothing here deletes or rewrites a file Aurora ships. Aurora owns its MOTD,
-# its shell greeting and its desktop defaults; overriding them from this overlay
-# was how this image drifted away from upstream and broke on updates. The
-# pixmaps and icons are the one exception, and they are branding.yml's job: a
-# logo is the one file set this image has to own to be a different distro.
+# Nothing here deletes or rewrites a file Aurora ships, with three deliberate
+# exceptions, each documented where it is made:
+#
+#   pixmaps, icons, splash, plymouth  branding.yml - a logo is the one file set
+#                                    this image has to own to be a different
+#                                    distro
+#   the login banner hooks           an empty profile.d hook and fish greeting,
+#                                    because Borealis shows no MOTD
+#   the fastfetch config             Aurora's file with the Borealis ANSI mark
+#                                    as its logo
+#
+# Overriding what Aurora owns from this overlay is how this image drifted away
+# from upstream and broke on updates, so the list stays short and each entry
+# says why.
 modules:
   - type: signing
   - type: files

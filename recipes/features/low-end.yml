@@ -1,0 +1,56 @@
+# yaml-language-server: $schema=https://schema.blue-build.org/module-stage-list-v1.json
+# Older and low-memory hardware, plus the parts of a games machine that make a
+# slow disk and a full RAM ceiling survivable. The shape follows Floatblue's
+# features/low-end.yml; the payload is Plasma rather than GNOME, and it keeps
+# every kernel module a controller, a disc image or a Flatpak needs.
+#
+#   zram-generator   compressed swap in RAM instead of disk thrashing
+#   earlyoom         kills the largest offender before the machine freezes
+#   tuned            one tuning engine, with a profile the user can switch
+#   journald caps    the journal cannot grow into hundreds of MB
+#   sysctl           swap and network behaviour that suits wifi and SD cards
+#   modprobe         loadable module surface cut down to what this image uses
+#
+# The configuration for all of these ships as files under files/system/etc and
+# arrives through features/system-files.yml; this file installs the packages and
+# flips the units, so a unit name that does not exist fails the build instead of
+# shipping silently.
+#
+# Power: tuned is the engine, and Aurora's tuned-ppd is its D-Bus face for the
+# Plasma power settings; power-profiles-daemon itself is not installed, and
+# installing it here would only fight tuned for the same interface. tuned and
+# thermald are already in the base image and already enabled - they are named
+# again because an image that inherits a setting cannot test it.
+#
+# systemd-oomd is masked on purpose. Fedora enables it, and running it next to
+# earlyoom means two userspace killers watching the same memory margin; earlyoom
+# has the avoid/prefer lists in /etc/default/earlyoom, so it is the one that
+# stays.
+modules:
+  - type: dnf
+    install:
+      skip-unavailable: true
+      packages:
+        - earlyoom
+        - tuned
+        - tuned-utils
+        - zram-generator
+        - libva-utils
+        - vulkan-tools
+
+  - type: systemd
+    system:
+      enabled:
+        - earlyoom.service
+        - tuned.service
+        - thermald.service
+      # Print discovery is noisy and CUPS still finds network printers without it.
+      disabled:
+        - cups-browsed.service
+        # Package metadata is a build-time concern on an image; rpm-ostree and
+        # uupd handle updates, so this timer only writes to a layer that is
+        # thrown away.
+        - dnf-makecache.timer
+      masked:
+        - systemd-oomd.service
+        - systemd-oomd.socket

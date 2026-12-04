@@ -84,8 +84,58 @@ the size the theme draws, and `/etc/plymouth/plymouthd.conf` names that theme
 (`spinner`) as the boot splash. Fedora's own default is `bgrt`, which ships no
 artwork and simply draws whatever image the BIOS provides: on a machine whose
 firmware has none that is a black screen with the boot messages in grey and the
-throbber, and no Borealis logo. Naming the theme is what puts the watermark on
-the screen; the file was there, unused, until it did.
+throbber, and no Borealis logo. Naming the theme is what puts the watermark on the screen; the file was there,
+unused, until it did.
+
+## The login shell, the About page and the updates
+
+**No login banner.** Aurora prints its MOTD (`/usr/share/ublue-os/motd`, drawn
+by `ublue-motd`) from `/etc/profile.d/ublue-motd.sh` and again from fish's
+`fish_greeting`. Both hooks are overridden with an empty one: `ublue-motd` still
+prints the banner if you run it, but opening a terminal no longer does. The
+branding that used to live in the banner lives in `fastfetch`, which every
+interactive shell already runs.
+
+**fastfetch draws the mark.** `/usr/share/ublue-os/fastfetch.jsonc` is Aurora's
+config with one change: the logo is `/usr/share/ublue-os/borealis-ansi-logo.txt`,
+the Borealis mark as truecolour half-block ANSI art - two source pixels per
+character cell, 24-bit colour each. It is generated from
+`files/branding/borealis-logo.png` the way chafa would, at build time, so
+nothing has to render an image at login and no libchafa is needed at runtime.
+
+**About this System says Borealis.** Aurora ships `/etc/xdg/kcm-about-distrorc`
+naming itself and with no version at all. `configure-about.sh` writes that file
+from the image's own `/usr/lib/os-release`, so the page reads `Borealis` and
+`45`, and the number follows the base when it moves to the next Fedora instead
+of being a hard-coded lie.
+
+**brew is not updated by `uupd`.** `uupd` decides which account to run
+`brew update` as by looking at the owner of the Homebrew prefix, not at who owns
+the Cellar. Where those differ - a prefix extracted by `brew-setup.service` and
+repaired by hand, for instance - every run ends with
+`Error: /home/linuxbrew/.linuxbrew/Cellar is not writable` and `uupd` exits 1,
+which is the "Some System Updates Failed" notification. `/etc/uupd/config.json`
+turns that module off and `features/updates.yml` enables the `brew-update` timer
+that ships in the image instead; it runs as the desktop user, which is the
+account that owns the Cellar. System and Flatpak updates stay with `uupd`.
+
+## Older hardware
+
+`features/low-end.yml` is the same shape as Floatblue's `low-end` feature, with
+a Plasma payload and a retrogaming exception list:
+
+| Piece | What it does |
+| --- | --- |
+| zram | `min(ram / 2, 4096)` of zstd-compressed swap in RAM instead of disk thrashing |
+| earlyoom | kills the largest offender at 5% free memory, and is told to keep the compositor |
+| tuned | the tuning engine, enabled here; `power-profiles-daemon` is not installed and Plasma's power settings talk to Aurora's `tuned-ppd` |
+| journald caps | 128M on disk, 64M in RAM, so logs cannot eat a small disk |
+| sysctl | `swappiness=10`, `page-cluster=0`, `vfs_cache_pressure=50`, `fq` + `bbr` |
+| modprobe | the secureblue-derived module blacklist, minus every module a controller, Flatpak, disc image, share or VM needs |
+
+`systemd-oomd` is masked in that feature: it and earlyoom watch the same memory
+margin, and earlyoom is the one with the avoid/prefer lists in
+`/etc/default/earlyoom`.
 
 ## The login screen (and why it used to be black)
 
@@ -268,7 +318,9 @@ channel and miss the others.
 | Feature | What it owns |
 | --- | --- |
 | `system-files.yml` | cosign policy and everything under `files/system/` |
-| `branding.yml` | the logo, Aurora's pixmaps and distro icons, the Plasma splash and the plymouth watermark |
+| `low-end.yml` | zram, earlyoom, tuned, the journald caps, the sysctl knobs and the module blacklist |
+| `updates.yml` | who updates what: `uupd` for the system and Flatpaks, the packaged brew timer for brew |
+| `branding.yml` | the logo, Aurora's pixmaps and distro icons, the Plasma splash, the plymouth watermark and the About page |
 | `retro.yml` | the retrogaming host packages and controller tooling |
 | `desktop.yml` | the login screen, the default wallpaper and the boot wizard |
 | `flatpaks.yml` | first-boot Flatpaks (`preinstall.d`, flatpak's own API) |
@@ -319,9 +371,11 @@ The rules, so this stays a hobby project and not a job:
 
 - One feature is one file in `recipes/features/`, and adding a feature to the
   image is one `- from-file` line in `recipes/features/borealis.yml`.
-- Never override what Aurora owns. Its MOTD, shell greeting, pixmaps, fonts and
-  developer package list stay Aurora's. Two owners for one file is how an
-  overlay drifts and breaks on the next upstream update.
+- Never override what Aurora owns. Its fonts and developer package list stay
+  Aurora's, and a file Aurora ships is only replaced where branding needs it
+  (pixmaps, icon theme, splash, login banner hooks, fastfetch config, About
+  page) or where a section of this README says so. Two owners for one file is
+  how an overlay drifts and breaks on the next upstream update.
 - Never truncate a config file a package ships. Use a drop-in directory when one
   exists, append when it does not, and let the packaged defaults win otherwise.
 - Never force a hardware feature on (a compositor backend, a GPU workaround).

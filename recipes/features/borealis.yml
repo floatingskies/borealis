@@ -16,6 +16,8 @@
 # feature that has to run before the initramfs.
 modules:
   - from-file: features/system-files.yml
+  - from-file: features/low-end.yml
+  - from-file: features/updates.yml
   - from-file: features/branding.yml
   - from-file: features/retro.yml
   - from-file: features/desktop.yml
