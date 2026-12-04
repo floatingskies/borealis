@@ -13,6 +13,11 @@ INSTALL_IMAGE_PAYLOAD=${INSTALL_IMAGE_PAYLOAD:?}
 # Create the directory that /root is symlinked to
 mkdir -p "$(realpath /root)"
 
+# bootc images ship an empty /var, so /var/tmp can be missing. containers-storage
+# inside this build creates its temporary directories there and fails the whole
+# pull ("creating a temporary directory: stat /var/tmp") without it.
+mkdir -p /var/tmp
+
 # bwrap tries to write /proc/sys/user/max_user_namespaces which is mounted as ro
 # so we need to remount it as rw
 mount -o remount,rw /proc/sys
