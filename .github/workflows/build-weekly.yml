@@ -56,6 +56,12 @@ jobs:
     name: Live ISO (stable)
     needs: weekly-image-builds
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    # The ceiling for the called workflow's own permissions; see build-daily.yml.
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/build-iso.yml
     with:
       releases: '[{"name":"borealis","tag":"stable","slug":"stable","label":"Borealis Stable","latest":true}]'

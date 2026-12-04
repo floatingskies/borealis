@@ -134,12 +134,12 @@ jobs:
         run: |
           ISO_UPLOAD_DIR=${{ github.workspace }}/upload
           ISO_PATH=${{ steps.build.outputs.iso-dest }}
-          ISO_NAME=$(basename ${ISO_PATH})
+          ISO_NAME=$(basename "${ISO_PATH}")
 
-          mkdir -p ${ISO_UPLOAD_DIR}
-          mv ${ISO_PATH} ${ISO_UPLOAD_DIR}
-          (cd ${ISO_UPLOAD_DIR} && sha256sum ${ISO_NAME} | tee ${ISO_NAME}-CHECKSUM)
-          echo "iso-upload-dir=${ISO_UPLOAD_DIR}" >> $GITHUB_OUTPUT
+          mkdir -p "${ISO_UPLOAD_DIR}"
+          mv "${ISO_PATH}" "${ISO_UPLOAD_DIR}"
+          (cd "${ISO_UPLOAD_DIR}" && sha256sum "${ISO_NAME}" | tee "${ISO_NAME}-CHECKSUM")
+          echo "iso-upload-dir=${ISO_UPLOAD_DIR}" >> "$GITHUB_OUTPUT"
 
       - name: Setup Cosign
         uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
@@ -151,7 +151,7 @@ jobs:
           SIGNING_KEY: ${{ secrets.SIGNING_SECRET }}
           ISO_UPLOAD_DIR: ${{ steps.upload-directory.outputs.iso-upload-dir }}
         run: |
-          for iso in ${ISO_UPLOAD_DIR}/*.iso; do
+          for iso in "${ISO_UPLOAD_DIR}"/*.iso; do
             cosign sign-blob -y --key env://SIGNING_KEY "$iso" --output-signature "${iso}.sig"
           done
 
@@ -166,7 +166,7 @@ jobs:
           ISO_UPLOAD_DIR: ${{ steps.upload-directory.outputs.iso-upload-dir }}
           ATTESTATION_URL: ${{ steps.attest.outputs.attestation-url }}
         run: |
-          for iso in ${ISO_UPLOAD_DIR}/*.iso; do
+          for iso in "${ISO_UPLOAD_DIR}"/*.iso; do
             iso_name=$(basename "$iso")
             jq -n \
               --arg iso "$iso_name" \
@@ -239,7 +239,6 @@ jobs:
           tag_name: iso-${{ steps.date.outputs.date }}-${{ matrix.slug }}
           name: ${{ matrix.label }} live ISO ${{ steps.date.outputs.date }}
           make_latest: ${{ matrix.latest }}
-          overwrite: true
           fail_on_unmatched_files: true
           body_path: release-body.md
           files: |

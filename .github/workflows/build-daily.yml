@@ -61,8 +61,15 @@ jobs:
     name: Live ISOs
     needs: daily-image-builds
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    # The called workflow declares its own permissions per job; a permissions
-    # block here would be rejected on a job that calls a reusable workflow.
+    # A reusable workflow can only downgrade the caller's token, never ask for
+    # more, and asking for more than the repository's default is a silent
+    # startup failure rather than an error message. These are the scopes
+    # build-iso.yml needs: releases, image cache, cosign and attestation.
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/build-iso.yml
     with:
       # borealis-macbook publishes the macbook tag, not latest.
