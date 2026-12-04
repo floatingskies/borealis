@@ -270,10 +270,25 @@ then on.
 Newer users will find it easier to grab the live ISO from the
 [Releases](https://github.com/floatingskies/borealis/releases) page, boot it from
 a USB stick, and pick Install to Disk. The Anaconda installer offers to enroll
-the Universal Blue Secure Boot key along the way. Those ISOs are built on demand
-by the Build Live ISOs workflow using the same installer toolchain as Universal
-Blue's own images, and are published with the checksums, the cosign signature
-and the provenance attestation attached.
+the Universal Blue Secure Boot key along the way. Those ISOs are built with the
+same installer toolchain as Universal Blue's own images, and are published with
+the checksums, the cosign signature and the provenance attestation attached.
+
+Each ISO is its own dated release, named after the day it was built and the
+channel it contains:
+
+| Release | Built | From |
+| --- | --- | --- |
+| `iso-<date>-latest` | daily, after the daily image build | `borealis:latest` |
+| `iso-<date>-macbook` | daily, after the daily image build | `borealis-macbook:latest` |
+| `iso-<date>-stable` | weekly (Tuesday), after the weekly image build | `borealis:stable` |
+
+The ISO jobs run from `build-daily.yml` and `build-weekly.yml` through the
+reusable `build-iso.yml`, so an ISO can only be published for an image that was
+actually built and pushed. A push or a pull request rebuilds the image but does
+not produce an ISO; re-running the same day's workflow replaces that day's
+release instead of adding a duplicate. The workflow can also be dispatched by
+hand, where the default input builds the `latest` ISO only.
 
 If you have podman on some other machine and do not want to wait on CI, this
 creates an offline install ISO locally:

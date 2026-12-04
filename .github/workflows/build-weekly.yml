@@ -49,3 +49,14 @@ jobs:
           chunkah: true
           max_layers: 256
           use_cache: true
+
+  # The stable channel gets its ISO once a week, published as
+  # iso-<date>-stable, after the weekly image has been pushed.
+  publish-isos:
+    name: Live ISO (stable)
+    needs: weekly-image-builds
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/build-iso.yml
+    with:
+      releases: '[{"name":"borealis","tag":"stable","slug":"stable","label":"Borealis Stable","latest":true}]'
+    secrets: inherit

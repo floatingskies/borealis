@@ -1,8 +1,37 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 name: Build Live ISOs
 
+# One live ISO per channel, published as its own dated release:
+#
+#   iso-2026-12-04-latest   daily, from borealis:latest
+#   iso-2026-12-04-macbook  daily, from borealis-macbook:latest
+#   iso-2026-12-01-stable   weekly, from borealis:stable
+#
+# The workflow is normally called by build-daily.yml and build-weekly.yml once
+# the image for that channel has been built and pushed, so the ISO always
+# contains an image that exists in the registry. It can also be run by hand from
+# the Actions tab, where the default input builds the latest ISO only.
+#
+# A dated release is never overwritten by a different day's build: re-running
+# the same day updates that day's release in place (overwrite: true), which is
+# what makes a failed ISO build re-runnable without leaving duplicates behind.
 on:
+  workflow_call:
+    inputs:
+      releases:
+        description: >-
+          JSON array of channels to build, each {"name": image repository,
+          "tag": image tag, "slug": release suffix, "label": release title,
+          "latest": whether GitHub should mark it as the latest release}.
+        required: true
+        type: string
   workflow_dispatch:
+    inputs:
+      releases:
+        description: JSON array of channels to build (see the workflow_call input)
+        required: false
+        default: '[{"name":"borealis","tag":"latest","slug":"latest","label":"Borealis","latest":true}]'
+        type: string
 
 env:
   REPO_OWNER: ${{ github.repository_owner }}
@@ -11,24 +40,34 @@ permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref || github.run_id }}-iso
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-iso:
+    name: ISO (${{ matrix.slug }})
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       packages: write
       id-token: write
       attestations: write
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: borealis
-            tag: stable
-            label: Borealis-Live
+        include: ${{ fromJSON(inputs.releases) }}
     steps:
+      - name: Date the build
+        id: date
+        shell: bash
+        env:
+          LABEL: ${{ matrix.label }}
+          IMAGE: ${{ matrix.name }}
+          TAG: ${{ matrix.tag }}
+        run: |
+          set -euo pipefail
+          echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          echo "Building the $LABEL ISO from $IMAGE:$TAG"
+
       - name: Free Disk Space (Ubuntu)
         uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # v1.3.1
         with:
@@ -87,7 +126,7 @@ jobs:
         id: build
         with:
           image-ref: localhost/payload:latest
-          iso-dest: ${{ matrix.name }}-${{ matrix.tag }}-live-amd64.iso
+          iso-dest: ${{ matrix.name }}-${{ matrix.slug }}-live-amd64.iso
 
       - name: Move ISOs to Upload Directory
         id: upload-directory
@@ -136,69 +175,85 @@ jobs:
               '{iso: $iso, attestation_url: $url, build_date: $date}' > "${iso}.json"
           done
 
+      - name: Compose Release Notes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISO_DATE: ${{ steps.date.outputs.date }}
+          ISO_UPLOAD_DIR: ${{ steps.upload-directory.outputs.iso-upload-dir }}
+          SLUG: ${{ matrix.slug }}
+          LABEL: ${{ matrix.label }}
+          IMAGE: ${{ matrix.name }}
+          TAG: ${{ matrix.tag }}
+        run: |
+          set -euo pipefail
+          release_tag="iso-${ISO_DATE}-${SLUG}"
+          image_ref="ghcr.io/${REPO_OWNER,,}/${IMAGE}:${TAG}"
+          iso_name="$(basename "$(find "$ISO_UPLOAD_DIR" -name '*.iso' -print -quit)")"
+
+          # gh release list is newest first, so the first dated tag for this
+          # channel that is not today's is the previous build of it.
+          previous=""
+          while read -r tag; do
+            [[ -n "$tag" ]] || continue
+            [[ "$tag" == "$release_tag" ]] && continue
+            if [[ "$tag" == iso-*-"$SLUG" ]]; then
+              previous="$tag"
+              break
+            fi
+          done < <(gh release list --limit 200 --json tagName --jq '.[].tagName')
+
+          {
+            echo "**${LABEL} live ISO**, built on ${ISO_DATE} (UTC) from \`${image_ref}\`."
+            echo
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Channel | \`${SLUG}\` |"
+            echo "| Image | \`${image_ref}\` |"
+            echo "| File | \`${iso_name}\` |"
+            echo "| Built | ${ISO_DATE} |"
+            echo
+            echo "Boot it from a USB stick, try the desktop, and use **Install to Disk** (Anaconda) to put it on a disk. Anaconda offers to enroll the Universal Blue Secure Boot key along the way."
+            echo
+            echo "Every asset is signed: \`${iso_name}.sig\` is the cosign signature over the ISO, \`${iso_name}-CHECKSUM\` is the sha256, and \`${iso_name}.json\` carries the build provenance attestation URL."
+            echo
+            echo '```'
+            echo "cosign verify-blob \\"
+            echo "  --key https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/cosign.pub \\"
+            echo "  --signature ${iso_name}.sig ${iso_name}"
+            echo '```'
+            echo
+            echo "## Changes since the previous ${SLUG} ISO"
+            if [[ -n "$previous" ]]; then
+              gh api "repos/${GITHUB_REPOSITORY}/compare/${previous}...main" \
+                --jq '.commits[] | "- " + (.commit.message | split("\n")[0])' \
+                || echo "- Could not compare against ${previous}."
+            else
+              echo "- First dated ${SLUG} ISO in this repository."
+            fi
+          } > release-body.md
+
+      - name: Publish Dated ISO Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: iso-${{ steps.date.outputs.date }}-${{ matrix.slug }}
+          name: ${{ matrix.label }} live ISO ${{ steps.date.outputs.date }}
+          make_latest: ${{ matrix.latest }}
+          overwrite: true
+          fail_on_unmatched_files: true
+          body_path: release-body.md
+          files: |
+            ${{ steps.upload-directory.outputs.iso-upload-dir }}/*.iso
+            ${{ steps.upload-directory.outputs.iso-upload-dir }}/*-CHECKSUM
+            ${{ steps.upload-directory.outputs.iso-upload-dir }}/*.sig
+            ${{ steps.upload-directory.outputs.iso-upload-dir }}/*.json
+
       - name: Upload ISOs and Checksum to Job Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.name }}-${{ matrix.tag }}-live
+          name: ${{ matrix.name }}-${{ matrix.slug }}-live
           path: ${{ github.workspace }}/upload
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
           overwrite: true
-
-  publish-release:
-    name: Publish Latest ISO Release
-    runs-on: ubuntu-latest
-    needs: build-iso
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout Repo
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      # Publish the freshly built ISOs as a public GitHub Release so the
-      # website (and anyone else) can download them without authentication.
-      # Workflow artifacts are private; release assets are public.
-      - name: Download ISO Artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: isos
-          merge-multiple: true
-
-      - name: Generate Release Body
-        shell: bash
-        run: |
-          REPO="${{ github.repository }}"
-          {
-            echo "Live desktop ISOs built automatically from the \`main\` branch."
-            echo
-            echo "Each ISO boots into the full Borealis desktop from the image and can install it to disk with the on-screen **Install to Disk** (Anaconda) launcher. Secure Boot is supported via the Universal Blue enrollment key."
-            echo
-            echo "## What changed since the previous ISO"
-            PREV=$(gh release view iso-latest --json tagName -q '.tagName' 2>/dev/null || true)
-            if [[ -n "$PREV" ]]; then
-              gh api "repos/$REPO/compare/$PREV...main" \
-                --jq '.commits[] | "- " + (.commit.message | split("\n")[0])'
-            else
-              echo "- First ISO release for this repository."
-            fi
-          } > release-body.md
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-      - name: Publish / Update ISO Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: iso-latest
-          name: Borealis Live ISO (latest)
-          make_latest: true
-          overwrite: true
-          fail_on_unmatched_files: true
-          body_path: release-body.md
-          files: |
-            isos/*.iso
-            isos/*-CHECKSUM
-            isos/*.sig
-            isos/*.json

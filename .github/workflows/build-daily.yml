@@ -52,3 +52,19 @@ jobs:
           chunkah: true
           max_layers: 256
           use_cache: true
+
+  # The ISO contains the image, so it is built after the image and published as
+  # today's release for that channel (iso-<date>-latest, iso-<date>-macbook).
+  # Only the scheduled and manual runs publish one: a push or a pull request
+  # rebuilds an image, and a 4 GB ISO for every commit is not worth it.
+  publish-isos:
+    name: Live ISOs
+    needs: daily-image-builds
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    # The called workflow declares its own permissions per job; a permissions
+    # block here would be rejected on a job that calls a reusable workflow.
+    uses: ./.github/workflows/build-iso.yml
+    with:
+      # borealis-macbook publishes the macbook tag, not latest.
+      releases: '[{"name":"borealis","tag":"latest","slug":"latest","label":"Borealis","latest":true},{"name":"borealis-macbook","tag":"macbook","slug":"macbook","label":"Borealis MacBook","latest":false}]'
+    secrets: inherit
