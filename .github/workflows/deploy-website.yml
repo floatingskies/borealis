@@ -40,6 +40,10 @@ jobs:
       - name: Configure Pages
         id: pages
         uses: actions/configure-pages@v5
+        with:
+          # Turns Pages on with the "GitHub Actions" source the first time this
+          # runs, so a fork does not need a manual trip to the settings page.
+          enablement: true
 
       - name: Install
         run: bun install --frozen-lockfile
